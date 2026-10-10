@@ -1,0 +1,631 @@
+/* ============================================
+   全局样式重置
+   ============================================ */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: #f0f2f5;
+    color: #333;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+}
+
+/* ============================================
+   应用根容器
+   ============================================ */
+#app {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+}
+
+/* ============================================
+   标签页栏
+   ============================================ */
+#tab-bar {
+    width: 100%;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    background-color: #fff;
+    border-bottom: 1px solid #e5e5e5;
+    padding: 0 8px;
+    gap: 6px;
+    flex-shrink: 0;
+    z-index: 20;
+}
+
+#tab-list {
+    flex: 1;
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    height: 100%;
+    align-items: center;
+    scrollbar-width: none;
+}
+
+#tab-list::-webkit-scrollbar {
+    display: none;
+}
+
+.tab-item {
+    padding: 6px 12px;
+    font-size: 13px;
+    white-space: nowrap;
+    border-radius: 16px;
+    background-color: #f0f2f5;
+    border: none;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.tab-item.active {
+    background-color: #4c8bf5;
+    color: #fff;
+}
+
+#add-tab-btn {
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 50%;
+    background-color: #f0f2f5;
+    font-size: 18px;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+
+/* ============================================
+   场景容器
+   ============================================ */
+
+#scene-container {
+    flex: 1;
+    background-color: #fff;
+    position: relative;
+    overflow: hidden;
+}
+
+/* 场景外层：占满容器，纵向排列 = 场景画面 + 底部进度 */
+.scene-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+}
+
+/* 画面底部的进度数字 */
+.scene-progress {
+    margin-top: 10px;
+    font-size: 15px;
+    color: #888;
+}
+
+#open-todo-btn {
+    position: absolute;
+    top: calc(44px + 16px);
+    right: 16px;
+    width: 48px;
+    height: 48px;
+    border: none;
+    border-radius: 50%;
+    background-color: #4c8bf5;
+    color: #fff;
+    font-size: 22px;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#scene-container,
+#todo-panel {
+    touch-action: pan-y;
+}
+
+/* ============================================
+   待办清单面板
+   ============================================ */
+#todo-panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 85%;
+    max-width: 360px;
+    height: calc(100%);
+    background-color: #fffeec;
+    border-radius: 16px;
+    box-shadow: -2px 0 16px rgba(0, 0, 0, 0.1);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 0.5s ease;
+}
+
+/* #todo-panel:not(.hidden) {
+    transform: translateX(0);
+} */
+
+#todo-panel.open {
+    transform: translateX(0);
+}
+
+.todo-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid #e5e5e5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.todo-header h2 {
+    font-size: 16px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 55%;
+}
+
+.todo-header-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.todo-header-buttons button {
+    padding: 6px 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    background-color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+#todo-list {
+    flex: 1;
+    overflow-y: auto;
+    touch-action: pan-y;
+    padding: 12px 16px;
+}
+
+.todo-footer {
+    padding: 12px 16px;
+    border-top: 1px solid #e5e5e5;
+}
+
+.todo-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.todo-footer button {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background-color: #34a853;
+    color: #fff;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+#copy-archive-btn {
+    background-color: #4c8bf5;
+}
+
+#scene-theme-btn {
+    background-color: #f0ad4e;
+}
+
+/* ============================================
+   待办清单内部每项样式
+   ============================================ */
+
+   .todo-item {
+    display: flex;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid #f0f0f0;
+    gap: 8px;
+}
+
+.task-index {
+    width: 20px;
+    flex-shrink: 0;
+    text-align: center;
+    font-size: 13px;
+    color: #999;
+}
+
+.task-name {
+    flex: 1;
+    font-size: 14px;
+    line-height: 1.4;
+    word-break: break-word;
+    overflow-wrap: break-word;
+}
+
+.task-weight {
+    flex-shrink: 0;
+    min-width: 36px;
+    text-align: right;
+    font-size: 13px;
+    color: #666;
+}
+
+.task-slider-wrap {
+    flex-shrink: 0;
+    width: 50px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+
+.task-slider {
+    width: 100%;
+    cursor: pointer;
+}
+
+.task-progress {
+    font-size: 12px;
+    color: #999;
+    text-align: center;
+}
+
+.task-checkbox {
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+/* ============================================
+   引导面板（首次使用）
+   ============================================ */
+#guide-panel {
+    position: absolute;
+    top: 44px;
+    left: 0;
+    width: 100%;
+    height: calc(100% - 44px);
+    background-color: #fff;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    gap: 14px;
+}
+
+#guide-panel h3 {
+    font-size: 20px;
+    margin-bottom: 4px;
+}
+
+#guide-panel p {
+    font-size: 14px;
+    color: #666;
+    text-align: center;
+}
+
+#guide-textarea {
+    width: 100%;
+    max-width: 400px;
+    height: 160px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 14px;
+    resize: none;
+    font-family: inherit;
+    box-sizing: border-box;
+}
+
+#guide-panel button {
+    width: 100%;
+    max-width: 400px;
+    padding: 14px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+#copy-prompt-btn-guide {
+    background-color: #4c8bf5;
+    color: #fff;
+}
+
+#parse-btn-guide {
+    background-color: #34a853;
+    color: #fff;
+}
+
+#import-archive-btn {
+    background-color: #f0ad4e;
+    color: #fff;
+}
+
+#guide-cancel-btn {
+    width: auto;
+    max-width: none;
+    padding: 8px 24px;
+    background-color: #dbd4d3;
+    color: #484848;
+    font-size: 13px;
+    border: 1px solid #dacfcf;
+    border-radius: 6px;
+}
+
+/* ============================================
+   编辑态（文本编辑区）
+   ============================================ */
+#todo-edit-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 12px 16px;
+    gap: 12px;
+}
+
+#todo-edit-textarea {
+    flex: 1;
+    width: 100%;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 14px;
+    line-height: 1.6;
+    resize: none;
+    font-family: inherit;
+    box-sizing: border-box;
+}
+
+.todo-edit-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.todo-edit-actions button {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+#todo-edit-cancel-btn {
+    background-color: #999;
+    color: #fff;
+}
+
+#todo-edit-save-btn {
+    background-color: #34a853;
+    color: #fff;
+}
+
+/* ============================================
+   编辑态遮罩层
+   ============================================ */
+#edit-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(255, 255, 255, 0.25);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    z-index: 28;
+}
+
+/* ============================================
+   场景主题选择面板
+   ============================================ */
+#scene-picker {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#scene-picker-mask {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(255, 255, 255, 0.25);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+#scene-picker-panel {
+    position: relative;
+    z-index: 1;
+    width: 80%;
+    max-width: 320px;
+    background-color: #fff;
+    border-radius: 16px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+
+#scene-picker-title {
+    font-size: 17px;
+    text-align: center;
+}
+
+#scene-picker-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+
+.scene-option {
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background-color: #fff;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.scene-option.active {
+    border-color: #4c8bf5;
+    background-color: #4c8bf5;
+    color: #fff;
+}
+
+#scene-picker-close-btn {
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background-color: #f0f2f5;
+    color: #333;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+/* ============================================
+   通用弹窗（遮罩 + 居中卡片 + 按钮）
+   ============================================ */
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 40;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-mask {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-color: rgba(255, 255, 255, 0.25);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+.modal-card {
+    position: relative;
+    z-index: 1;
+    width: 80%;
+    max-width: 320px;
+    background-color: #fff;
+    border-radius: 16px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+
+.modal-buttons {
+    display: flex;
+    gap: 10px;
+}
+
+.modal-buttons .modal-btn {
+    flex: 1;
+}
+
+.modal-btn {
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    background-color: #f0f2f5;
+    color: #333;
+    font-size: 15px;
+    cursor: pointer;
+}
+
+.modal-btn-danger {
+    background-color: #e5484d;
+    color: #fff;
+}
+
+#confirm-delete-text {
+    font-size: 16px;
+    text-align: center;
+    color: #333;
+}
+
+/* ============================================
+   通用隐藏类
+   ============================================ */
+.hidden {
+    display: none !important;
+}
+
+/* ============================================
+   冰箱场景
+   ============================================ */
+/* 冰箱场景：800x1280 的板，宽撑满、按比例高度、居中，里面的东西用百分比定位 */
+.fridge-scene {
+  width: 100%;
+  aspect-ratio: 800 / 1280;
+  position: relative;
+  overflow: hidden;
+  margin: 0 auto;
+}
+
+/* 冰箱背景图，铺满整个容器，不会变形（容器比例就是 800:1280） */
+.fridge-bg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 格子里面的物体，用百分比定位 + z-index 控制前后 */
+.fridge-item {
+  position: absolute;
+}
+
+/* 抽屉那两行的半透明遮盖，始终在物体最前面 */
+.fridge-drawer {
+  position: absolute;
+  z-index: 10;
+}
+

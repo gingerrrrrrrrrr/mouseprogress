@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>工作进度可视化</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- 标签页栏 -->
+      <div id="tab-bar">
+        <div id="tab-list"></div>
+        <button id="add-tab-btn" title="新建任务">＋</button>
+      </div>
+
+      <!-- 场景容器 -->
+      <div id="scene-container"></div>
+      <button id="open-todo-btn" class="hidden">📋</button>
+
+      <!-- 待办清单面板 -->
+      <div id="todo-panel" class="hidden">
+        <div class="todo-header">
+          <h2 id="todo-title">工作清单</h2>
+          <div class="todo-header-buttons">
+            <button id="edit-todo-btn">编辑</button>
+            <button id="delete-tab-btn">删除</button>
+            <button id="collapse-btn">收起</button>
+          </div>
+        </div>
+        <div id="todo-list"></div>
+        <!-- 编辑态：文本编辑区 -->
+        <div id="todo-edit-area" class="hidden">
+          <textarea id="todo-edit-textarea"></textarea>
+          <div class="todo-edit-actions">
+            <button id="todo-edit-cancel-btn">取消</button>
+            <button id="todo-edit-save-btn">保存</button>
+          </div>
+        </div>
+        <div class="todo-footer">
+          <button id="copy-archive-btn">复制存档</button>
+          <button id="scene-theme-btn">场景主题</button>
+          <button id="submit-btn">确认进度</button>
+        </div>
+      </div>
+
+      <!-- 首次引导面板 -->
+      <div id="guide-panel">
+        <h3>📝 开始新的工作</h3>
+        <p>请将 AI 拆分好的工作细项粘贴到下方：</p>
+        <textarea
+          id="guide-textarea"
+          placeholder="粘贴工作细项文本，每行一个，格式：工作名称（15%）"
+        ></textarea>
+        <button id="copy-prompt-btn-guide">📋 复制提示词</button>
+        <button id="import-archive-btn">📥 导入存档</button>
+        <button id="parse-btn-guide">✅ 解析并生成清单</button>
+        <button id="guide-cancel-btn" class="hidden">取消</button>
+      </div>
+      <!-- 编辑态遮罩层：编辑时蒙住其余区域 -->
+      <div id="edit-overlay" class="hidden"></div>
+      <!-- 场景主题选择面板 -->
+      <div id="scene-picker" class="hidden">
+        <div id="scene-picker-mask"></div>
+        <div id="scene-picker-panel">
+          <h3 id="scene-picker-title">选择场景</h3>
+          <div id="scene-picker-list"></div>
+          <button id="scene-picker-close-btn">取消</button>
+        </div>
+      </div>
+      <!-- 确认删除弹窗 -->
+      <div id="confirm-delete-panel" class="modal-overlay hidden">
+        <div id="confirm-delete-mask" class="modal-mask"></div>
+        <div class="modal-card">
+          <p id="confirm-delete-text">确定要删除这个标签页吗？</p>
+          <div class="modal-buttons">
+            <button id="confirm-delete-cancel-btn" class="modal-btn">
+              取消
+            </button>
+            <button
+              id="confirm-delete-ok-btn"
+              class="modal-btn modal-btn-danger"
+            >
+              删除
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="scenes.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
