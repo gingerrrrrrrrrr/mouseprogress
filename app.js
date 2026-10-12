@@ -54,6 +54,7 @@ let nextTaskId = 1;
 // ============================================
 
 const tabList = document.getElementById("tab-list");
+const tabBar = document.getElementById("tab-bar");
 const addTabBtn = document.getElementById("add-tab-btn");
 const sceneContainer = document.getElementById("scene-container");
 const openTodoBtn = document.getElementById("open-todo-btn");
@@ -119,7 +120,7 @@ function getTabById(tabId) {
 function parseTasks(text) {
   const lines = text.trim().split("\n");
   const tasks = [];
-  let title = "未命名工作";
+  let title = "任务";
   let lineNumber = 1;
 
   for (const line of lines) {
@@ -137,7 +138,7 @@ function parseTasks(text) {
 
     // 匹配工作细项：名称（百分比%），编号可写可不写
     const taskMatch = trimmedLine.match(
-      /^(?:\d+[.．、]\s*)?(.+?)\s*（(\d+(?:\.\d+)?)%）$/,
+      /^(?:\d+[.．、]\s*)?(.+?)\s*[（(](\d+(?:\.\d+)?)[%％][）)]$/,
     );
 
     if (!taskMatch) {
@@ -208,7 +209,7 @@ function calculateTotalProgress() {
 function createTab(title, tasks, sceneType) {
   const tab = {
     id: Date.now(),
-    title: title || "未命名工作",
+    title: title || "任务",
     tasks: tasks || [],
     sceneType: sceneType || "fridge",
   };
@@ -336,17 +337,19 @@ function updateTaskProgress(taskId, progress) {
 // ============================================
 
 /**
- * 渲染场景（目前为占位显示）
+ * 渲染场景
  */
 function renderScene() {
   const tab = getCurrentTab();
+  const bg = tab ? getSceneBackground(tab.sceneType) : "#ffffff";
+
+  sceneContainer.style.backgroundColor = bg;
+  tabBar.style.backgroundColor = bg;
+
   if (!tab) {
     sceneContainer.innerHTML = "";
-    sceneContainer.style.backgroundColor = "#ffffff";
     return;
   }
-
-  sceneContainer.style.backgroundColor = getSceneBackground(tab.sceneType);
 
   const progress = calculateTotalProgress();
   const sceneHtml = renderSceneContent(tab, progress);
@@ -505,6 +508,7 @@ function handleOpenTodo() {
  * 收起待办清单
  */
 function handleCollapseTodo() {
+  renderScene();
   hideTodoPanel(true); // 原来是 todoPanel.classList.add("hidden")
 }
 
@@ -523,6 +527,7 @@ function handleSubmit() {
 function handleGuideCancel() {
   guidePanel.classList.add("hidden");
   openTodoBtn.classList.remove("hidden");
+  guideTextarea.value = "";
 }
 
 /**
@@ -845,7 +850,7 @@ function tasksToText(tab) {
  */
 function parseEditText(text, tab) {
   const lines = text.trim().split("\n");
-  let title = tab ? tab.title : "未命名工作";
+  let title = tab ? tab.title : "任务";
   const newTasks = [];
   const usedProgress = new Set();
 
@@ -861,7 +866,7 @@ function parseEditText(text, tab) {
     }
 
     // 任务行：名称（权重%）
-    const taskMatch = trimmed.match(/^(.+?)（(\d+(?:\.\d+)?)%）$/);
+    const taskMatch = trimmed.match(/^(.+?)[（(](\d+(?:\.\d+)?)[%％][）)]$/);
     if (!taskMatch) {
       throw new Error("无法识别的行：" + trimmed);
     }
