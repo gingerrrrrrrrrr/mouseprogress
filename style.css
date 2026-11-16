@@ -631,6 +631,30 @@ body {
     display: none !important;
 }
 
+#toast {
+    position: fixed;
+    top: 52px;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: 80%;
+    padding: 10px 18px;
+    background-color: rgba(0, 0, 0, 0.72);
+    color: #fff;
+    font-size: 14px;
+    line-height: 1.4;
+    border-radius: 8px;
+    text-align: center;
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+#toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(6px);
+}
+
 /* ============================================
    冰箱场景
    ============================================ */
@@ -663,3 +687,137 @@ body {
   z-index: 10;
 }
 
+/* ============================================
+   老鼠砌墙场景
+   ============================================ */
+/* 和冰箱一样：800×1280 的板，宽撑满、按比例高度、居中 */
+.mice-scene {
+  width: 100%;
+  aspect-ratio: 800 / 1280;
+  position: relative;
+  overflow: hidden;
+  margin: 0 auto;
+}
+
+/* 天空背景，铺满整块板 */
+.mice-bg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 每一层砖排，位置和高度由内联样式给出 */
+.mice-brick {
+  position: absolute;
+}
+
+/* 两只普通老鼠，压在砖墙前面 */
+.mice-mouse {
+  position: absolute;
+  z-index: 12;
+}
+
+/* 100% 时的墙头装饰，压在砖墙前面 */
+.mice-head {
+  position: absolute;
+  z-index: 11;
+}
+
+/* 投影层：整层铺满场景，由内联的 clip-path 裁成墙的轮廓 */
+.mice-shadow-clip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 11;
+  pointer-events: none;
+}
+
+/* 投影图：把老鼠图复制一份，染成偏暖或偏冷的深色，轻微模糊、降低透明度 */
+.mice-shadow {
+  --shadow-hue: -15deg; /* 暖色用 -15deg 左右，冷色用 175deg 左右 */
+  position: absolute;
+  filter: contrast(0) brightness(0.15) sepia(1) saturate(1.5)
+    hue-rotate(var(--shadow-hue)) blur(1px);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+
+/* ============================================
+   蚂蚁丰收场景
+   ============================================ */
+
+/* 和冰箱、老鼠一样：800×1280 的板，宽撑满、按比例高度、居中 */
+.ant-scene {
+  width: 100%;
+  aspect-ratio: 800 / 1280;
+  position: relative;
+  overflow: hidden;
+  margin: 0 auto;
+  background: #eaf3e6;
+}
+
+/* 背景图铺满整块板 */
+.ant-bg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 调试点：第一步用来对照背景微调坐标，之后会换成蚂蚁 */
+.ant-dot {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: rgba(180, 70, 60, 0.8);
+  color: #fff;
+  font-size: 7px;
+  line-height: 10px;
+  text-align: center;
+}
+
+/* 一只蚂蚁 = 一个容器，内部装食物和蚂蚁本体 */
+.ant-item {
+  position: absolute;
+  transform-origin: 50% 100%;
+}
+
+/* 蚂蚁本体，盖在食物上面 */
+.ant-body {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+}
+
+/* 食物比蚂蚁低一层，仍在背景之上 */
+.ant-food {
+  position: absolute;
+  z-index: 2;
+}
+
+/* 影子：复制蚂蚁图，沿身体上方偏一段，染深、模糊，盖住坡道上方的后队 */
+.ant-shadow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  transform: translateY(-0%);
+  filter: contrast(0) brightness(0.15) sepia(1) saturate(1.5) hue-rotate(-15deg)
+    blur(1px);
+  opacity: 0.5;
+  z-index: 1;
+  pointer-events: none;
+}

@@ -89,6 +89,7 @@ const confirmDeleteCancelBtn = document.getElementById(
   "confirm-delete-cancel-btn",
 );
 const confirmDeleteOkBtn = document.getElementById("confirm-delete-ok-btn");
+const toastEl = document.getElementById("toast");
 
 // ============================================
 // 第四部分：工具函数
@@ -106,6 +107,21 @@ function getCurrentTab() {
  */
 function getTabById(tabId) {
   return tabs.find((t) => t.id === tabId);
+}
+
+// 轻提示：顶部横幅显示一行文字，约 2 秒后自动淡出
+let toastTimer = null;
+function showToast(message) {
+  toastEl.textContent = message;
+  toastEl.classList.remove("hidden");
+  void toastEl.offsetWidth; // 先让元素进入布局，再触发过渡，淡入才播得出
+  toastEl.classList.add("show");
+
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastEl.classList.remove("show");
+    setTimeout(() => toastEl.classList.add("hidden"), 260);
+  }, 2000);
 }
 
 // ============================================
@@ -374,7 +390,7 @@ function handleParse() {
   const text = guideTextarea.value.trim();
 
   if (!text) {
-    alert("请先粘贴工作细项文本");
+    showToast("请先粘贴工作细项文本");
     return;
   }
 
@@ -393,7 +409,7 @@ function handleParse() {
     guideTextarea.value = "";
     saveToStorage();
   } catch (error) {
-    alert(error.message);
+    showToast(error.message);
   }
 }
 
@@ -404,10 +420,10 @@ function handleCopyPrompt() {
   navigator.clipboard
     .writeText(PROMPT_TEMPLATE)
     .then(() => {
-      alert("提示词已复制到剪贴板，请发送给 AI");
+      showToast("提示词已复制到剪贴板，请发送给 AI");
     })
     .catch(() => {
-      alert("复制失败，请手动复制");
+      showToast("复制失败，请手动复制");
     });
 }
 
@@ -420,7 +436,7 @@ function handleImportArchive() {
   if (text === null) return; // 用户点了取消
 
   if (!text.trim()) {
-    alert("存档内容为空");
+    showToast("存档内容为空");
     return;
   }
 
@@ -440,9 +456,9 @@ function handleImportArchive() {
     openTodoBtn.classList.remove("hidden");
 
     saveToStorage();
-    alert("存档导入成功");
+    showToast("存档导入成功");
   } catch (error) {
-    alert(error.message);
+    showToast(error.message);
   }
 }
 
@@ -452,17 +468,17 @@ function handleImportArchive() {
 function handleCopyArchive() {
   const text = generateArchiveText();
   if (!text) {
-    alert("当前没有可导出的内容");
+    showToast("当前没有可导出的内容");
     return;
   }
 
   navigator.clipboard
     .writeText(text)
     .then(() => {
-      alert("存档已复制到剪贴板，请粘贴到备忘录保存");
+      showToast("存档已复制到剪贴板，请粘贴到备忘录保存");
     })
     .catch(() => {
-      alert("复制失败，请手动复制");
+      showToast("复制失败，请手动复制");
     });
 }
 
@@ -1001,7 +1017,7 @@ function handleSaveEdit() {
   try {
     parsed = parseEditText(text, tab);
   } catch (error) {
-    alert(error.message);
+    showToast(error.message);
     return;
   }
 

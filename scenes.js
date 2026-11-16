@@ -4,7 +4,8 @@
 
 const SCENES = [
   { type: "fridge", label: "冰箱剩菜", color: "#e8f1f7" },
-  { type: "mice", label: "小鼠砌墙", color: "#f6efe6" },
+  { type: "mice", label: "小鼠砌墙", color: "#e6f2f6" },
+  { type: "ant", label: "蚂蚁丰收", color: "#cee8c4" },
 ];
 
 /**
@@ -29,6 +30,581 @@ function getSceneContent(sceneType, tab, progress) {
   if (sceneType === "mice") return miceContent(tab, progress);
   return "🧊";
 }
+
+// ============================================
+// 老鼠砌墙场景（第 1 步：常量 + 进度换算）
+// ============================================
+
+// 墙的层数。先暂定 10，素材确定后按实际层数改这一个数。
+const MICE_LAYERS = 10;
+
+// 每层的砖排素材，相邻层依次取，形成交替。
+const MICE_BRICK_IMAGES = ["mouse-wall-brick01", "mouse-wall-brick02"];
+
+// 场景板尺寸：背景图就是 800×1280。
+const MICE_BOARD = { W: 800, H: 1280 };
+
+// 背景图（纯天空）。
+const MICE_BG_IMAGE = "mouse-wall-background";
+
+// 墙在设计板上的位置。砖排图宽 800、高 103，10 层不重叠往上叠，
+// 底层底边贴着画面底部，最上层顶边在 250。
+const MICE_WALL = {
+  left: 0,
+  right: 800,
+  bottom: 1280,
+  brickH: 103,
+};
+
+// 普通地面老鼠的两个随机位置，写的是贴图底边中心的横坐标。
+const MICE_GROUND_MOUSE_SPOTS = [180, 620];
+
+// 老鼠贴图底边对齐的地面线，普通地面老鼠和欢呼图都用它。
+const MICE_GROUND_Y = 1370;
+
+// 投影相对老鼠往右下偏移的距离，按 800×1280 的板算
+const MICE_SHADOW_OFFSET = { x: 20, y: 20 };
+
+// 欢呼图：一张图里含两只老鼠，放在墙根正中间。
+const MICE_CHEER_IMAGE = "mouse-celebrate";
+const MICE_START_IMAGE = "mouse-start";
+const MICE_HEAD_IMAGE = "mouse-wall-head";
+
+// 两张并排图和墙头图的显示尺寸，按素材原始像素。
+const MICE_START_SIZE = { w: 569, h: 392 };
+const MICE_CHEER_SIZE = { w: 588, h: 446 };
+const MICE_HEAD_SIZE = { w: 800, h: 363 };
+
+// 墙头干活、地面铲水泥两套素材，01 / 02 分别对应两只老鼠。
+const MICE_WORK_IMAGES = ["mouse-01-work", "mouse-02-work"];
+const MICE_STAND_IMAGES = ["mouse-01-stand", "mouse-02-stand"];
+
+// 老鼠在画面上的显示尺寸。先按 180 宽，高度照原图比例算；
+// 觉得太大或太小，改这四个数即可。
+const MICE_WORK_SIZE = { w: 315, h: 481 };
+const MICE_STAND_SIZE = { w: 313, h: 447 };
+
+// 把总进度（0~100）换算成墙和老鼠的状态
+function calcMiceWall(progress) {
+  const unit = 100 / MICE_LAYERS;
+  const p = Math.max(0, Math.min(100, progress));
+
+  // 进度 0：不画墙，也不画骑墙老鼠
+  if (p === 0) {
+    return { layers: 0, topLayerIndex: -1, topFraction: 0, mouseX: null };
+  }
+
+  // 进度 100：墙满，骑墙老鼠不存在
+  if (p === 100) {
+    return {
+      layers: MICE_LAYERS,
+      topLayerIndex: MICE_LAYERS - 1,
+      topFraction: 1,
+      mouseX: null,
+    };
+  }
+
+  const full = Math.floor(p / unit);
+  const fraction = (p - full * unit) / unit;
+
+  // 正好砌满若干层：老鼠停在这层最左端
+  if (Math.abs(fraction) < 1e-9) {
+    return {
+      layers: full,
+      topLayerIndex: full - 1,
+      topFraction: 1,
+      mouseX: MICE_WALL.left,
+    };
+  }
+
+  // 有一层正在露出来：老鼠站在断点上
+  return {
+    layers: full + 1,
+    topLayerIndex: full,
+    topFraction: fraction,
+    mouseX: MICE_WALL.right - fraction * (MICE_WALL.right - MICE_WALL.left),
+  };
+}
+
+// ============================================
+// 老鼠砌墙场景（第 2 步：把墙画出来）
+// ============================================
+
+// 把「中心横坐标 + 底边纵坐标」换算成绝对定位的样式
+function mouseBox(img, cx, baseY, w, h, flip) {
+  const leftPct = ((cx - w / 2) / MICE_BOARD.W) * 100;
+  const bottomPct = ((MICE_BOARD.H - baseY) / MICE_BOARD.H) * 100;
+  const wPct = (w / MICE_BOARD.W) * 100;
+  const hPct = (h / MICE_BOARD.H) * 100;
+
+  let style = `left:${leftPct}%;bottom:${bottomPct}%;width:${wPct}%;height:${hPct}%;`;
+  if (flip) style += "transform:scaleX(-1);";
+
+  return `<img class="mice-mouse" src="${ASSET_DIR}${img}.png" style="${style}">`;
+}
+
+// 按墙的可见轮廓生成 clip-path 多边形
+function wallClipPath(state) {
+  const W = MICE_BOARD.W;
+  const H = MICE_BOARD.H;
+  const bottom = MICE_WALL.bottom;
+  const brickH = MICE_WALL.brickH;
+
+  const topTop = bottom - (state.topLayerIndex + 1) * brickH;
+  const topBottom = topTop + brickH;
+
+  const points =
+    state.topFraction === 1
+      ? [
+          // 所有层都满了，墙是一个完整矩形
+          [0, topTop],
+          [W, topTop],
+          [W, bottom],
+          [0, bottom],
+        ]
+      : [
+          // 底部满层 + 最上层只占右侧，整体呈 L 形
+          [0, bottom],
+          [0, topBottom],
+          [state.mouseX, topBottom],
+          [state.mouseX, topTop],
+          [W, topTop],
+          [W, bottom],
+        ];
+
+  return (
+    "polygon(" +
+    points.map(([x, y]) => `${(x / W) * 100}%${(y / H) * 100}%`).join(", ") +
+    ")"
+  );
+}
+
+// 和 mouseBox 一样定位，但往右下偏一点，用带 .mice-shadow 的图
+function shadowBox(img, cx, baseY, w, h, flip) {
+  const leftPct = ((cx + MICE_SHADOW_OFFSET.x - w / 2) / MICE_BOARD.W) * 100;
+  const bottomPct =
+    ((MICE_BOARD.H - (baseY + MICE_SHADOW_OFFSET.y)) / MICE_BOARD.H) * 100;
+  const wPct = (w / MICE_BOARD.W) * 100;
+  const hPct = (h / MICE_BOARD.H) * 100;
+
+  let style = `left:${leftPct}%;bottom:${bottomPct}%;width:${wPct}%;height:${hPct}%;`;
+  if (flip) style += "transform:scaleX(-1);";
+
+  return `<img class="mice-shadow" src="${ASSET_DIR}${img}.png" style="${style}">`;
+}
+
+// 把总进度画成「背景 + 若干层砖」。这一版先不接老鼠和两个特殊状态。
+function renderMice(progress) {
+  const state = calcMiceWall(progress);
+  const html = ['<div class="mice-scene">'];
+
+  html.push(`<img class="mice-bg" src="${ASSET_DIR}${MICE_BG_IMAGE}.png">`);
+
+  for (let i = 0; i < state.layers; i++) {
+    const img = MICE_BRICK_IMAGES[i % MICE_BRICK_IMAGES.length];
+
+    // 第 i 层（0 是最底层）：底边 = bottom - i * brickH
+    const top = MICE_WALL.bottom - (i + 1) * MICE_WALL.brickH;
+    const topPct = (top / MICE_BOARD.H) * 100;
+    const hPct = (MICE_WALL.brickH / MICE_BOARD.H) * 100;
+
+    let style = `left:0;top:${topPct}%;width:100%;height:${hPct}%;z-index:${i + 1}`;
+
+    // 正在露出的最上层：从右往左显示，左侧被裁掉
+    if (i === state.topLayerIndex && state.topFraction < 1) {
+      const cut = (1 - state.topFraction) * 100;
+      style += `;clip-path:inset(0 0 0 ${cut}%)`;
+    }
+
+    html.push(
+      `<img class="mice-brick" src="${ASSET_DIR}${img}.png" style="${style}">`,
+    );
+  }
+
+  // 中间状态的两只普通老鼠。0% 和 100% 先不画，等特殊图接上再说。
+  if (progress > 0 && progress < 100) {
+    const topIndex = randomInt(0, 1); // 0 = 01 号在墙头
+    const side = randomInt(0, 1); // 0 = 下面站左边
+
+    const topLayerTop =
+      MICE_WALL.bottom - (state.topLayerIndex + 1) * MICE_WALL.brickH + 282;
+    const standX = MICE_GROUND_MOUSE_SPOTS[side];
+
+    // 投影层：整层按墙的轮廓裁，只让影子落在墙上
+    html.push(
+      `<div class="mice-shadow-clip" style="clip-path:${wallClipPath(state)}">`,
+    );
+    html.push(
+      shadowBox(
+        MICE_WORK_IMAGES[topIndex],
+        state.mouseX - 50,
+        topLayerTop,
+        MICE_WORK_SIZE.w,
+        MICE_WORK_SIZE.h,
+        false,
+      ),
+    );
+    html.push(
+      shadowBox(
+        MICE_STAND_IMAGES[1 - topIndex],
+        standX,
+        MICE_GROUND_Y,
+        MICE_STAND_SIZE.w,
+        MICE_STAND_SIZE.h,
+        side === 1,
+      ),
+    );
+    html.push("</div>");
+
+    // 老鼠本体
+    html.push(
+      mouseBox(
+        MICE_WORK_IMAGES[topIndex],
+        state.mouseX - 50,
+        topLayerTop,
+        MICE_WORK_SIZE.w,
+        MICE_WORK_SIZE.h,
+        false,
+      ),
+    );
+    html.push(
+      mouseBox(
+        MICE_STAND_IMAGES[1 - topIndex],
+        standX,
+        MICE_GROUND_Y,
+        MICE_STAND_SIZE.w,
+        MICE_STAND_SIZE.h,
+        side === 1,
+      ),
+    );
+  }
+
+  // 0%：没有墙，只有两只并排站在墙根
+  if (progress === 0) {
+    html.push(
+      mouseBox(
+        MICE_START_IMAGE,
+        MICE_BOARD.W / 2,
+        MICE_GROUND_Y - 75,
+        MICE_START_SIZE.w,
+        MICE_START_SIZE.h,
+        false,
+      ),
+    );
+  }
+
+  // 100%：满墙 + 墙头 + 两只并排庆祝
+  if (progress === 100) {
+    const headStyle = `left:0;top:0;width:100%;height:${
+      (MICE_HEAD_SIZE.h / MICE_BOARD.H) * 100
+    }%;z-index:11`;
+    html.push(
+      `<img class="mice-head" src="${ASSET_DIR}${MICE_HEAD_IMAGE}.png" style="${headStyle}">`,
+    );
+
+    // 庆祝图的投影：满墙时整块墙都是可落影的区域
+    html.push(
+      `<div class="mice-shadow-clip" style="clip-path:${wallClipPath(state)}">`,
+    );
+    html.push(
+      shadowBox(
+        MICE_CHEER_IMAGE,
+        MICE_BOARD.W / 2,
+        MICE_GROUND_Y - 83,
+        MICE_CHEER_SIZE.w,
+        MICE_CHEER_SIZE.h,
+        false,
+      ),
+    );
+    html.push("</div>");
+
+    html.push(
+      mouseBox(
+        MICE_CHEER_IMAGE,
+        MICE_BOARD.W / 2,
+        MICE_GROUND_Y - 83,
+        MICE_CHEER_SIZE.w,
+        MICE_CHEER_SIZE.h,
+        false,
+      ),
+    );
+  }
+
+  html.push("</div>");
+  return html.join("");
+}
+
+// 统一出口用的包装
+function renderMiceScene(tab, progress) {
+  return renderMice(progress);
+}
+
+// ============================================
+// 蚂蚁丰收场景（第 1 步：99 个点位 + 调试点）
+// ============================================
+
+const ANT_BOARD = { W: 800, H: 1280 };
+
+// 改成您实际的背景图文件名（不带 .png）。
+const ANT_BG_IMAGE = "ant-background";
+
+const ANT_FINISH_IMAGE = "ant-finish";
+const ANT_START_IMAGE = "ant-ant-start";
+const ANT_START_SIZE = { w: 158, h: 102 };
+
+const ANT_LOOKS = ["ant-ant01", "ant-ant02", "ant-ant03"];
+const ANT_LOOK_SIZES = [
+  { w: 150, h: 163 },
+  { w: 152, h: 166 },
+  { w: 151, h: 165 },
+];
+
+const ANT_FOODS = [
+  "ant-food01",
+  "ant-food02",
+  "ant-food03",
+  "ant-food04",
+  "ant-food05",
+  "ant-food06",
+  "ant-food07",
+  "ant-food08",
+  "ant-food09",
+];
+const ANT_FOOD_SIZES = [
+  { w: 101, h: 86 },
+  { w: 93, h: 57 },
+  { w: 104, h: 72 },
+  { w: 105, h: 92 },
+  { w: 98, h: 70 },
+  { w: 121, h: 86 },
+  { w: 123, h: 47 },
+  { w: 119, h: 81 },
+  { w: 118, h: 100 },
+];
+
+const ANT_COUNT = 33;
+const ANT_GAP = 3;
+
+// 食物中心相对蚂蚁图左上角的位置，先放在右上角，之后您再调。
+const ANT_FOOD_OFFSET = { x: 140, y: 50 };
+
+// 食物自身的随机旋转与颜色微调范围。只在这个范围里抽，之后不再变。
+const ANT_FOOD_ROTATE_MIN = -12;
+const ANT_FOOD_ROTATE_MAX = 12;
+const ANT_FOOD_SATURATE_MIN = 0.5;
+const ANT_FOOD_SATURATE_MAX = 1.15;
+const ANT_FOOD_BRIGHTNESS_MIN = 0.6;
+const ANT_FOOD_BRIGHTNESS_MAX = 1.5;
+
+// antTrailPoints 沿用上一条消息里的 99 个点。
+const antTrailPoints = [
+  { x: 790, y: 70 },
+  { x: 733, y: 94 },
+  { x: 677, y: 116 },
+  { x: 620, y: 136 },
+  { x: 563, y: 153 },
+  { x: 507, y: 169 },
+  { x: 450, y: 182 },
+  { x: 393, y: 194 },
+  { x: 337, y: 203 },
+  { x: 280, y: 211 },
+  { x: 223, y: 216 },
+  { x: 167, y: 219 },
+
+  { x: 10, y: 230 },
+  { x: 55, y: 249 },
+  { x: 101, y: 267 },
+  { x: 146, y: 284 },
+  { x: 191, y: 299 },
+  { x: 237, y: 313 },
+  { x: 282, y: 326 },
+  { x: 327, y: 337 },
+  { x: 373, y: 347 },
+  { x: 418, y: 356 },
+  { x: 463, y: 363 },
+  { x: 509, y: 369 },
+  { x: 554, y: 374 },
+  { x: 599, y: 377 },
+  { x: 645, y: 379 },
+
+  { x: 790, y: 380 },
+  { x: 745, y: 399 },
+  { x: 699, y: 417 },
+  { x: 654, y: 434 },
+  { x: 609, y: 449 },
+  { x: 563, y: 463 },
+  { x: 518, y: 476 },
+  { x: 473, y: 487 },
+  { x: 427, y: 497 },
+  { x: 382, y: 506 },
+  { x: 337, y: 513 },
+  { x: 291, y: 519 },
+  { x: 246, y: 524 },
+  { x: 201, y: 527 },
+  { x: 155, y: 529 },
+
+  { x: 10, y: 530 },
+  { x: 55, y: 549 },
+  { x: 101, y: 567 },
+  { x: 146, y: 584 },
+  { x: 191, y: 599 },
+  { x: 237, y: 613 },
+  { x: 282, y: 626 },
+  { x: 327, y: 637 },
+  { x: 373, y: 647 },
+  { x: 418, y: 656 },
+  { x: 463, y: 663 },
+  { x: 509, y: 669 },
+  { x: 554, y: 674 },
+  { x: 599, y: 677 },
+  { x: 645, y: 679 },
+
+  { x: 790, y: 690 },
+  { x: 745, y: 709 },
+  { x: 699, y: 727 },
+  { x: 654, y: 744 },
+  { x: 609, y: 759 },
+  { x: 563, y: 773 },
+  { x: 518, y: 786 },
+  { x: 473, y: 797 },
+  { x: 427, y: 807 },
+  { x: 382, y: 816 },
+  { x: 337, y: 823 },
+  { x: 291, y: 829 },
+  { x: 246, y: 834 },
+  { x: 201, y: 837 },
+  { x: 155, y: 839 },
+
+  { x: 10, y: 850 },
+  { x: 55, y: 869 },
+  { x: 101, y: 887 },
+  { x: 146, y: 904 },
+  { x: 191, y: 919 },
+  { x: 237, y: 933 },
+  { x: 282, y: 946 },
+  { x: 327, y: 957 },
+  { x: 373, y: 967 },
+  { x: 418, y: 976 },
+  { x: 463, y: 983 },
+  { x: 509, y: 989 },
+  { x: 554, y: 994 },
+  { x: 599, y: 997 },
+  { x: 645, y: 999 },
+
+  { x: 790, y: 1040 },
+  { x: 749, y: 1066 },
+  { x: 707, y: 1090 },
+  { x: 667, y: 1111 },
+  { x: 625, y: 1129 },
+  { x: 584, y: 1145 },
+  { x: 543, y: 1159 },
+  { x: 501, y: 1170 },
+  { x: 460, y: 1179 },
+  { x: 419, y: 1185 },
+  { x: 378, y: 1189 },
+  { x: 337, y: 1190 },
+];
+// 每只蚂蚁的外表与食物，开计划时定一套，之后不再变。
+// 给一只蚂蚁抽一套外观、食物、食物旋转与滤镜
+function makeAntCast() {
+  return {
+    look: randomInt(0, ANT_LOOKS.length - 1),
+    food: randomInt(0, ANT_FOODS.length - 1),
+    rotate: randomInt(ANT_FOOD_ROTATE_MIN, ANT_FOOD_ROTATE_MAX),
+    saturate: randomFloat(ANT_FOOD_SATURATE_MIN, ANT_FOOD_SATURATE_MAX),
+    brightness: randomFloat(ANT_FOOD_BRIGHTNESS_MIN, ANT_FOOD_BRIGHTNESS_MAX),
+  };
+}
+
+// 每只蚂蚁的外表、食物、食物旋转与滤镜，开计划时定一套，之后不再变。
+function ensureAntCast(tab) {
+  if (!tab.antCast) {
+    tab.antCast = [];
+    for (let i = 0; i < ANT_COUNT; i++) {
+      tab.antCast.push(makeAntCast());
+    }
+    return;
+  }
+
+  // 早先生成的搭配没有旋转和滤镜，补一次；已有的字段不动
+  for (const cast of tab.antCast) {
+    if (cast.rotate === undefined) {
+      cast.rotate = randomInt(ANT_FOOD_ROTATE_MIN, ANT_FOOD_ROTATE_MAX);
+      cast.saturate = randomFloat(ANT_FOOD_SATURATE_MIN, ANT_FOOD_SATURATE_MAX);
+      cast.brightness = randomFloat(
+        ANT_FOOD_BRIGHTNESS_MIN,
+        ANT_FOOD_BRIGHTNESS_MAX,
+      );
+    }
+  }
+}
+
+// 画一只蚂蚁：点位、切线角、左右翻转、手边的食物
+function antItemHtml(pointIndex, cast) {
+  const point = antTrailPoints[pointIndex];
+  const lookSize = ANT_LOOK_SIZES[cast.look];
+  const foodSize = ANT_FOOD_SIZES[cast.food];
+
+  // 用前后两点求行进方向。拐点处前后跨了坡道，
+  // 改用“本点 → 下一点”的方向，避免把下一段的方向带进来。
+  const prev = antTrailPoints[Math.max(0, pointIndex - 1)];
+  const next =
+    antTrailPoints[Math.min(antTrailPoints.length - 1, pointIndex + 1)];
+  const beforeX = point.x - prev.x;
+  const afterX = next.x - point.x;
+  const isTurn = beforeX * afterX < 0;
+  const dx = isTurn ? next.x - point.x : next.x - prev.x;
+  const dy = isTurn ? next.y - point.y : next.y - prev.y;
+  const flip = dx < 0;
+  let angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+  if (flip) angle -= 180;
+
+  const leftPct = (point.x / ANT_BOARD.W) * 100;
+  const topPct = (point.y / ANT_BOARD.H) * 100;
+  const wPct = (lookSize.w / ANT_BOARD.W) * 100;
+  const hPct = (lookSize.h / ANT_BOARD.H) * 100;
+
+  // 食物按“中心对齐手部点”来摆，再叠一层自己的旋转与颜色微调
+  const foodLeftPct = ((ANT_FOOD_OFFSET.x - foodSize.w / 2) / lookSize.w) * 100;
+  const foodTopPct = ((ANT_FOOD_OFFSET.y - foodSize.h / 2) / lookSize.h) * 100;
+  const foodWPct = (foodSize.w / lookSize.w) * 100;
+  const foodHPct = (foodSize.h / lookSize.h) * 100;
+  const foodStyle =
+    `left:${foodLeftPct}%;top:${foodTopPct}%;width:${foodWPct}%;height:${foodHPct}%;` +
+    `transform:rotate(${cast.rotate}deg);` +
+    `filter:saturate(${cast.saturate}) brightness(${cast.brightness});`;
+
+  return `<div class="ant-item" style="left:${leftPct}%;top:${topPct}%;width:${wPct}%;height:${hPct}%;transform:translate(-50%,-100%) rotate(${angle}deg) scaleX(${flip ? -1 : 1});"><img class="ant-shadow" src="${ASSET_DIR}${ANT_LOOKS[cast.look]}.png"><img class="ant-food" src="${ASSET_DIR}${ANT_FOODS[cast.food]}.png" style="${foodStyle}"><img class="ant-body" src="${ASSET_DIR}${ANT_LOOKS[cast.look]}.png"></div>`;
+}
+
+function renderAntScene(tab, progress) {
+  if (progress >= 100) {
+    return `<div class="ant-scene"><img class="ant-bg" src="${ASSET_DIR}${ANT_FINISH_IMAGE}.png"></div>`;
+  }
+
+  if (progress <= 0) {
+    // 站姿图单独往左挪 100，避开右上角的清单按钮；行走点位不动
+    const point = { x: antTrailPoints[0].x - 100, y: antTrailPoints[0].y };
+    const size = ANT_START_SIZE;
+    return `<div class="ant-scene"><img class="ant-bg" src="${ASSET_DIR}${ANT_BG_IMAGE}.png"><div class="ant-item" style="left:${(point.x / ANT_BOARD.W) * 100}%;top:${(point.y / ANT_BOARD.H) * 100}%;width:${(size.w / ANT_BOARD.W) * 100}%;height:${(size.h / ANT_BOARD.H) * 100}%;transform:translate(-50%,-100%);"><img class="ant-body" src="${ASSET_DIR}${ANT_START_IMAGE}.png"></div></div>`;
+  }
+
+  ensureAntCast(tab);
+
+  // 进度决定领头的第 1 只停在哪一格；后面每只相隔 3 个点位
+  const head = 1 + Math.floor((progress / 100) * 99);
+  const items = [];
+
+  // 从队尾（点位号小、最靠上）画到队头（点位号大、最靠下）。
+  // 后插入的是靠下的蚂蚁，会自然盖住靠上的蚂蚁。
+  const lastShown = Math.min(ANT_COUNT - 1, Math.floor((head - 1) / ANT_GAP));
+  for (let i = lastShown; i >= 0; i--) {
+    items.push(antItemHtml(head - i * ANT_GAP - 1, tab.antCast[i]));
+  }
+
+  return `<div class="ant-scene"><img class="ant-bg" src="${ASSET_DIR}${ANT_BG_IMAGE}.png">${items.join("")}</div>`;
+}
+
 // ============================================
 // 冰箱场景的数据（第 1 步：基础数据 + 布局模板）
 // ============================================
@@ -164,6 +740,11 @@ const FRIDGE_ROW_LAYOUTS = {
 // 在 [min, max] 之间随机抽一个整数（抽布局时用）
 function randomInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+// 在 [min, max] 之间随机抽一个小数，保留两位
+function randomFloat(min, max) {
+  return Math.round((min + Math.random() * (max - min)) * 100) / 100;
 }
 
 // 生成一份冰箱快照：给 10 个格子各自随机挑一套布局，
@@ -513,6 +1094,12 @@ function renderFridgeScene(tab, progress) {
 function renderSceneContent(tab, progress) {
   if (tab.sceneType === "fridge") {
     return renderFridgeScene(tab, progress);
+  }
+  if (tab.sceneType === "mice") {
+    return renderMiceScene(tab, progress);
+  }
+  if (tab.sceneType === "ant") {
+    return renderAntScene(tab, progress);
   }
   // 其他场景先走旧的占位
   return `<div style="font-size:48px;">${getSceneContent(tab.sceneType, tab, progress)}</div>`;
