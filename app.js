@@ -227,7 +227,7 @@ function createTab(title, tasks, sceneType) {
     id: Date.now(),
     title: title || "任务",
     tasks: tasks || [],
-    sceneType: sceneType || "fridge",
+    sceneType: sceneType || "mice",
   };
   tabs.push(tab);
   return tab;
@@ -396,7 +396,7 @@ function handleParse() {
 
   try {
     const { title, tasks } = parseTasks(text);
-    const tab = createTab(title, tasks, "fridge");
+    const tab = createTab(title, tasks, "mice");
     currentTabId = tab.id;
 
     renderTabBar();

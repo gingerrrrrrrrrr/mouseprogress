@@ -681,9 +681,46 @@ body {
   position: absolute;
 }
 
+/* 打扫冰箱：每一行一个裁剪框，只显示框内，超出该行地板的物品被裁掉 */
+.fridge-row-box {
+  position: absolute;
+  overflow: hidden;
+}
+
+/* 打扫冰箱：每个物品的定位容器（躺倒的旋转作用在这一层，裁剪由外层行框负责） */
+.fridge-item-wrap {
+  position: absolute;
+}
+.fridge-item-wrap > .fridge-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 打扫冰箱：脏物品上那层由上而下（黑→透明）的蒙板；用同一张物品图压暗，再用渐变遮罩从上往下隐去 */
+.fridge-grime {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  display: block;
+  filter: brightness(0.15);
+}
+
 /* 抽屉那两行的半透明遮盖，始终在物体最前面 */
 .fridge-drawer {
   position: absolute;
+  z-index: 10;
+}
+
+/* 最上面一排下边缘的白色蒙版，盖住超出下边缘的物品，始终在最前 */
+.fridge-top-cover {
+  position: absolute;
+  background: #f7f7f9;
   z-index: 10;
 }
 

@@ -3,8 +3,9 @@
 // ============================================
 
 const SCENES = [
-  { type: "fridge", label: "冰箱剩菜", color: "#e8f1f7" },
   { type: "mice", label: "小鼠砌墙", color: "#e6f2f6" },
+  { type: "fillfridge", label: "装满冰箱", color: "#e8f1f7" },
+  { type: "cleanfridge", label: "打扫冰箱", color: "#e8f1f7" },
   { type: "ant", label: "蚂蚁丰收", color: "#cee8c4" },
 ];
 
@@ -385,6 +386,10 @@ const ANT_FOOD_SIZES = [
 const ANT_COUNT = 33;
 const ANT_GAP = 3;
 
+// 蚂蚁整体缩放：1 是素材原始尺寸，0.8 就是缩到八成。
+// 本体、影子、手里的食物一起跟着缩。
+const ANT_SCALE = 0.7;
+
 // 食物中心相对蚂蚁图左上角的位置，先放在右上角，之后您再调。
 const ANT_FOOD_OFFSET = { x: 140, y: 50 };
 
@@ -574,7 +579,7 @@ function antItemHtml(pointIndex, cast) {
     `transform:rotate(${cast.rotate}deg);` +
     `filter:saturate(${cast.saturate}) brightness(${cast.brightness});`;
 
-  return `<div class="ant-item" style="left:${leftPct}%;top:${topPct}%;width:${wPct}%;height:${hPct}%;transform:translate(-50%,-100%) rotate(${angle}deg) scaleX(${flip ? -1 : 1});"><img class="ant-shadow" src="${ASSET_DIR}${ANT_LOOKS[cast.look]}.png"><img class="ant-food" src="${ASSET_DIR}${ANT_FOODS[cast.food]}.png" style="${foodStyle}"><img class="ant-body" src="${ASSET_DIR}${ANT_LOOKS[cast.look]}.png"></div>`;
+  return `<div class="ant-item" style="left:${leftPct}%;top:${topPct}%;width:${wPct}%;height:${hPct}%;transform:translate(-50%,-100%) rotate(${angle}deg) scaleX(${flip ? -1 : 1}) scale(${ANT_SCALE});"><img class="ant-shadow" src="${ASSET_DIR}${ANT_LOOKS[cast.look]}.png"><img class="ant-food" src="${ASSET_DIR}${ANT_FOODS[cast.food]}.png" style="${foodStyle}"><img class="ant-body" src="${ASSET_DIR}${ANT_LOOKS[cast.look]}.png"></div>`;
 }
 
 function renderAntScene(tab, progress) {
@@ -586,7 +591,7 @@ function renderAntScene(tab, progress) {
     // 站姿图单独往左挪 100，避开右上角的清单按钮；行走点位不动
     const point = { x: antTrailPoints[0].x - 100, y: antTrailPoints[0].y };
     const size = ANT_START_SIZE;
-    return `<div class="ant-scene"><img class="ant-bg" src="${ASSET_DIR}${ANT_BG_IMAGE}.png"><div class="ant-item" style="left:${(point.x / ANT_BOARD.W) * 100}%;top:${(point.y / ANT_BOARD.H) * 100}%;width:${(size.w / ANT_BOARD.W) * 100}%;height:${(size.h / ANT_BOARD.H) * 100}%;transform:translate(-50%,-100%);"><img class="ant-body" src="${ASSET_DIR}${ANT_START_IMAGE}.png"></div></div>`;
+    return `<div class="ant-scene"><img class="ant-bg" src="${ASSET_DIR}${ANT_BG_IMAGE}.png"><div class="ant-item" style="left:${(point.x / ANT_BOARD.W) * 100}%;top:${(point.y / ANT_BOARD.H) * 100}%;width:${(size.w / ANT_BOARD.W) * 100}%;height:${(size.h / ANT_BOARD.H) * 100}%;transform:translate(-50%,-100%) scale(${ANT_SCALE});"><img class="ant-body" src="${ASSET_DIR}${ANT_START_IMAGE}.png"></div></div>`;
   }
 
   ensureAntCast(tab);
@@ -610,16 +615,14 @@ function renderAntScene(tab, progress) {
 // ============================================
 
 // 图片编号写法：场景-类别-三位编号
-//   场景：fridge
-//   类别：food（食材）/ item（容器、物品）
+//   场景：fillfridge（装满冰箱）/ cleanfridge（打扫冰箱）
+//   类别：food（食材）/ item（抽屉遮盖等物品）
 //   编号：001、002…… 三位数，不会跟别的场景撞上
-// 例如：fridge-food-001、fridge-item-001
+// 例如：fillfridge-food-001、cleanfridge-food-001、fillfridge-item-900
 
 // 设计板尺寸：所有坐标都写在这张 800 宽、1280 高的板里，
 // 渲染时整张板随屏幕等比缩放，冰箱和里面的东西一起缩放。
 const FRIDGE_BOARD = { W: 800, H: 1280 };
-// 每多少进度（%）拆成一份去抵扣。先暂定 5，以后要调就改这一个数。
-const FRIDGE_STEP = 5;
 
 // // 10 个格子的整个储物区范围（先估，之后在浏览器里慢慢调）
 // // 单位是设计板像素。2 列 × 5 行，像一块竖着的 2×5 巧克力。
@@ -634,7 +637,7 @@ const FRIDGE_STEP = 5;
 // 渲染时，在这 4 格前面整体叠一张半透明遮盖 PNG，让里面的东西看起来有点模糊。
 // 这张遮盖图始终显示在最前面。编号还没定，先占个位，等您定。
 const FRIDGE_DRAWER_ROWS = [3, 4];
-const FRIDGE_DRAWER_COVER = "fridge-item-900";
+const FRIDGE_DRAWER_COVER = "fillfridge-item-900";
 
 // 抽屉遮盖（半透明蒙版）覆盖的区域：最下面四个格子（第 4、5 行）的外接矩形。
 // 四个数含义和 FRIDGE_CELL_GEOMETRY 一样，都是设计板像素：
@@ -646,94 +649,1411 @@ const FRIDGE_DRAWER_COVER_AREA = {
   height: 400,
 };
 
+// 最上面一排（格 0、1）下边缘的白色蒙版：盖住物品超出下边缘的部分，程序生成，不用素材。
+// 四个数都是设计板像素；top 取第一排下缘 = 98 + 212 = 310。
+// height 是这条白条的厚度，您按需要的遮挡范围改。
+const FRIDGE_TOP_COVER_AREA = {
+  left: 40,
+  top: 306,
+  width: 700,
+  height: 7,
+};
+
 // 一套布局 = 一个格子里摆什么。
-// type 有三种：
-//   "single"   只有一个会变化的内容（通常装在容器里），按进度用蒙版遮掉内容
-//   "ordered"  多个物体，从前往后（items 数组顺序）固定抵扣
-//   "random"   多个物体，每次从剩下的里随机挑一件抵扣
 //
 // items 里每个物体：
 //   img  图片编号（见上面"场景-类别-三位编号"）
-//   cx   物体中心相对本格左缘的横向偏移（格子宽 300，150 就是正中间）
+//   cx   物体中心相对本格左缘的横向偏移
 //   cy   物体底边相对本格横线的偏移（0 = 正好贴线，负数 = 往上挪）
 //   w    物体宽（设计板像素）
 //   h    物体高（设计板像素）
 //   z    前后层级，数字越大越靠前
-//   val  这个物体占的进度值（%）。val = 0 表示纯装饰层（如容器的前后景），
-//        不参与抵扣、始终显示，也不会被蒙版遮。
-const FRIDGE_LAYOUTS = {
-  // 一碗汤（单个内容装在容器里）
+//   val  这个物体占的进度值（%）。每格所有物体的 val 加起来是 10。
+
+// 装满冰箱的布局
+const FILLFRIDGE_LAYOUTS = {
   L01: {
-    type: "single",
     items: [
-      { img: "fridge-item-001", cx: 150, cy: 0, w: 260, h: 134, z: 1, val: 0 }, // 容器背面
-      { img: "fridge-food-001", cx: 150, cy: 0, w: 260, h: 134, z: 2, val: 10 }, // 内容（会随进度被遮掉）
-      { img: "fridge-item-002", cx: 150, cy: 0, w: 260, h: 134, z: 3, val: 0 }, // 容器前面
-    ],
-  },
-
-  // 白菜批：固定顺序从前往后抵扣（4+2+3+1=10）
-  L02: {
-    type: "ordered",
-    items: [
-      { img: "fridge-food-002", cx: 100, cy: 0, w: 150, h: 150, z: 1, val: 4 },
-      { img: "fridge-food-003", cx: 150, cy: 0, w: 200, h: 60, z: 2, val: 2 },
-      { img: "fridge-food-004", cx: 250, cy: 0, w: 120, h: 100, z: 3, val: 3 },
-      { img: "fridge-food-005", cx: 230, cy: 0, w: 50, h: 50, z: 4, val: 1 },
-    ],
-  },
-
-  // 三个西瓜：随机挑一件抵扣（3.34+3.33+3.33≈10）
-  L03: {
-    type: "random",
-    items: [
-      { img: "fridge-food-006", cx: 70, cy: 0, w: 150, h: 90, z: 1, val: 3.34 },
       {
-        img: "fridge-food-006",
+        img: "fillfridge-food-bottle-03",
+        cx: 100,
+        cy: 0,
+        w: 57,
+        h: 148,
+        z: 1,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bowl-01",
+        cx: 175,
+        cy: 0,
+        w: 123,
+        h: 95,
+        z: 2,
+        val: 4,
+      },
+      {
+        img: "fillfridge-food-bottle-01",
+        cx: 260,
+        cy: 5,
+        w: 50,
+        h: 131,
+        z: 3,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-02",
+        cx: 42,
+        cy: 0,
+        w: 51,
+        h: 139,
+        z: 4,
+        val: 2,
+      },
+    ],
+  },
+  L02: {
+    items: [
+      {
+        img: "fillfridge-food-bottle-04",
+        cx: 35,
+        cy: 0,
+        w: 53,
+        h: 122,
+        z: 1,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-05",
+        cx: 250,
+        cy: 0,
+        w: 52,
+        h: 140,
+        z: 2,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-06",
+        cx: 195,
+        cy: 0,
+        w: 63,
+        h: 152,
+        z: 3,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bowl-02",
+        cx: 120,
+        cy: 0,
+        w: 122,
+        h: 98,
+        z: 4,
+        val: 4,
+      },
+    ],
+  },
+  L03: {
+    items: [
+      {
+        img: "fillfridge-food-bowl-03",
+        cx: 90,
+        cy: 0,
+        w: 162,
+        h: 155,
+        z: 1,
+        val: 6,
+      },
+      {
+        img: "fillfridge-food-veg-01",
+        cx: 250,
+        cy: 0,
+        w: 89,
+        h: 83,
+        z: 2,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-veg-02",
+        cx: 195,
+        cy: 0,
+        w: 89,
+        h: 86,
+        z: 3,
+        val: 2,
+      },
+    ],
+  },
+  L04: {
+    items: [
+      {
+        img: "fillfridge-food-bottle-07",
         cx: 150,
         cy: 0,
-        w: 150,
-        h: 90,
-        z: 2,
-        val: 3.33,
+        w: 61,
+        h: 200,
+        z: 1,
+        val: 2,
       },
       {
-        img: "fridge-food-006",
-        cx: 230,
+        img: "fillfridge-food-bottle-08",
+        cx: 225,
         cy: 0,
-        w: 150,
-        h: 90,
+        w: 83,
+        h: 137,
+        z: 2,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bowl-04",
+        cx: 55,
+        cy: 0,
+        w: 92,
+        h: 97,
         z: 3,
-        val: 3.33,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-09",
+        cx: 100,
+        cy: 0,
+        w: 60,
+        h: 199,
+        z: 4,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-veg-03",
+        cx: 260,
+        cy: 0,
+        w: 73,
+        h: 71,
+        z: 5,
+        val: 1,
       },
     ],
   },
-
-  // 另一碗汤（第二套 single，用来对比不同汤的显示）
-  L04: {
-    type: "single",
+  L05: {
     items: [
-      { img: "fridge-item-001", cx: 150, cy: 0, w: 260, h: 134, z: 1, val: 0 }, // 容器背面
-      { img: "fridge-food-007", cx: 150, cy: 0, w: 260, h: 134, z: 2, val: 10 }, // 内容
-      { img: "fridge-item-002", cx: 150, cy: 0, w: 260, h: 134, z: 3, val: 0 }, // 容器前面
+      {
+        img: "fillfridge-food-bottle-10",
+        cx: 130,
+        cy: 0,
+        w: 57,
+        h: 190,
+        z: 1,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bottle-11",
+        cx: 250,
+        cy: 0,
+        w: 67,
+        h: 114,
+        z: 2,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-12",
+        cx: 200,
+        cy: 0,
+        w: 66,
+        h: 89,
+        z: 3,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-13",
+        cx: 40,
+        cy: 0,
+        w: 58,
+        h: 121,
+        z: 4,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bowl-05",
+        cx: 85,
+        cy: 3,
+        w: 52,
+        h: 74,
+        z: 5,
+        val: 1,
+      },
     ],
   },
-
-  // ↑ 新的布局继续往下加，编号 L05、L06……
+  L06: {
+    items: [
+      {
+        img: "fillfridge-food-bottle-14",
+        cx: 260,
+        cy: 0,
+        w: 64,
+        h: 86,
+        z: 1,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-30",
+        cx: 150,
+        cy: 0,
+        w: 69,
+        h: 134,
+        z: 2,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bread-01",
+        cx: 60,
+        cy: 0,
+        w: 107,
+        h: 94,
+        z: 3,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bread-02",
+        cx: 210,
+        cy: 0,
+        w: 131,
+        h: 67,
+        z: 4,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bowl-06",
+        cx: 110,
+        cy: 3,
+        w: 65,
+        h: 62,
+        z: 5,
+        val: 1,
+      },
+    ],
+  },
+  L07: {
+    items: [
+      {
+        img: "fillfridge-food-veg-04",
+        cx: 110,
+        cy: 0,
+        w: 208,
+        h: 152,
+        z: 1,
+        val: 4,
+      },
+      {
+        img: "fillfridge-food-veg-05",
+        cx: 250,
+        cy: 5,
+        w: 102,
+        h: 79,
+        z: 2,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-veg-07",
+        cx: 120,
+        cy: 3,
+        w: 87,
+        h: 86,
+        z: 3,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-veg-08",
+        cx: 170,
+        cy: 0,
+        w: 81,
+        h: 96,
+        z: 4,
+        val: 2,
+      },
+    ],
+  },
+  L08: {
+    items: [
+      {
+        img: "fillfridge-food-bread-04",
+        cx: 230,
+        cy: 0,
+        w: 124,
+        h: 89,
+        z: 1,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bottle-15",
+        cx: 190,
+        cy: 0,
+        w: 61,
+        h: 148,
+        z: 2,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bowl-07",
+        cx: 60,
+        cy: 0,
+        w: 100,
+        h: 130,
+        z: 3,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bowl-09",
+        cx: 130,
+        cy: 0,
+        w: 104,
+        h: 78,
+        z: 4,
+        val: 2,
+      },
+    ],
+  },
+  L09: {
+    items: [
+      {
+        img: "fillfridge-food-bottle-17",
+        cx: 220,
+        cy: 0,
+        w: 55,
+        h: 138,
+        z: 1,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bowl-08",
+        cx: 50,
+        cy: 0,
+        w: 93,
+        h: 86,
+        z: 2,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-16",
+        cx: 260,
+        cy: 0,
+        w: 57,
+        h: 109,
+        z: 3,
+        val: 1,
+      },
+      {
+        img: "fillfridge-food-bowl-11",
+        cx: 130,
+        cy: 0,
+        w: 183,
+        h: 79,
+        z: 4,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bread-03",
+        cx: 220,
+        cy: 3,
+        w: 90,
+        h: 60,
+        z: 5,
+        val: 2,
+      },
+    ],
+  },
+  L10: {
+    items: [
+      {
+        img: "fillfridge-food-bowl-12",
+        cx: 60,
+        cy: 0,
+        w: 82,
+        h: 104,
+        z: 1,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bowl-13",
+        cx: 220,
+        cy: 0,
+        w: 129,
+        h: 107,
+        z: 2,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bread-05",
+        cx: 130,
+        cy: 0,
+        w: 124,
+        h: 61,
+        z: 3,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bread-07",
+        cx: 260,
+        cy: 0,
+        w: 78,
+        h: 59,
+        z: 4,
+        val: 2,
+      },
+    ],
+  },
+  L11: {
+    items: [
+      {
+        img: "fillfridge-food-bread-08",
+        cx: 220,
+        cy: 0,
+        w: 162,
+        h: 91,
+        z: 1,
+        val: 5,
+      },
+      {
+        img: "fillfridge-food-bowl-15",
+        cx: 80,
+        cy: 0,
+        w: 146,
+        h: 109,
+        z: 2,
+        val: 5,
+      },
+    ],
+  },
+  L12: {
+    items: [
+      {
+        img: "fillfridge-food-bowl-17",
+        cx: 200,
+        cy: 0,
+        w: 180,
+        h: 94,
+        z: 1,
+        val: 5,
+      },
+      {
+        img: "fillfridge-food-bottle-30",
+        cx: 55,
+        cy: 0,
+        w: 69,
+        h: 134,
+        z: 2,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bowl-05",
+        cx: 95,
+        cy: 0,
+        w: 52,
+        h: 74,
+        z: 3,
+        val: 2,
+      },
+    ],
+  },
+  L13: {
+    items: [
+      {
+        img: "fillfridge-food-bottle-19",
+        cx: 265,
+        cy: 0,
+        w: 56,
+        h: 176,
+        z: 1,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-20",
+        cx: 40,
+        cy: 0,
+        w: 60,
+        h: 154,
+        z: 2,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bowl-16",
+        cx: 200,
+        cy: 0,
+        w: 95,
+        h: 64,
+        z: 3,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-22",
+        cx: 155,
+        cy: 0,
+        w: 55,
+        h: 188,
+        z: 4,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-21",
+        cx: 100,
+        cy: 3,
+        w: 78,
+        h: 153,
+        z: 5,
+        val: 2,
+      },
+    ],
+  },
+  L14: {
+    items: [
+      {
+        img: "fillfridge-food-bottle-23",
+        cx: 200,
+        cy: 0,
+        w: 65,
+        h: 92,
+        z: 1,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bowl-17",
+        cx: 90,
+        cy: 0,
+        w: 180,
+        h: 94,
+        z: 2,
+        val: 5,
+      },
+      {
+        img: "fillfridge-food-bowl-18",
+        cx: 260,
+        cy: 0,
+        w: 61,
+        h: 55,
+        z: 3,
+        val: 2,
+      },
+    ],
+  },
+  L15: {
+    items: [
+      {
+        img: "fillfridge-food-veg-12",
+        cx: 90,
+        cy: 0,
+        w: 158,
+        h: 97,
+        z: 1,
+        val: 4,
+      },
+      {
+        img: "fillfridge-food-veg-13",
+        cx: 170,
+        cy: 0,
+        w: 189,
+        h: 125,
+        z: 2,
+        val: 4,
+      },
+      {
+        img: "fillfridge-food-veg-14",
+        cx: 245,
+        cy: 0,
+        w: 110,
+        h: 46,
+        z: 3,
+        val: 2,
+      },
+    ],
+  },
+  L16: {
+    items: [
+      {
+        img: "fillfridge-food-bowl-07",
+        cx: 130,
+        cy: 0,
+        w: 100,
+        h: 130,
+        z: 1,
+        val: 4,
+      },
+      {
+        img: "fillfridge-food-bread-34",
+        cx: 60,
+        cy: 5,
+        w: 93,
+        h: 64,
+        z: 2,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bread-30",
+        cx: 250,
+        cy: 0,
+        w: 73,
+        h: 47,
+        z: 3,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-veg-28",
+        cx: 190,
+        cy: 0,
+        w: 58,
+        h: 64,
+        z: 4,
+        val: 2,
+      },
+    ],
+  },
+  L17: {
+    items: [
+      {
+        img: "fillfridge-food-bread-11",
+        cx: 90,
+        cy: 0,
+        w: 173,
+        h: 69,
+        z: 1,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bowl-10",
+        cx: 140,
+        cy: 5,
+        w: 118,
+        h: 82,
+        z: 2,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bread-09",
+        cx: 250,
+        cy: 0,
+        w: 88,
+        h: 77,
+        z: 3,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-veg-11",
+        cx: 180,
+        cy: 0,
+        w: 63,
+        h: 67,
+        z: 4,
+        val: 1,
+      },
+      {
+        img: "fillfridge-food-veg-17",
+        cx: 230,
+        cy: 3,
+        w: 68,
+        h: 63,
+        z: 5,
+        val: 1,
+      },
+    ],
+  },
+  L18: {
+    items: [
+      {
+        img: "fillfridge-food-veg-18",
+        cx: 230,
+        cy: 0,
+        w: 70,
+        h: 49,
+        z: 1,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-veg-19",
+        cx: 150,
+        cy: 5,
+        w: 141,
+        h: 103,
+        z: 2,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-veg-22",
+        cx: 265,
+        cy: 0,
+        w: 56,
+        h: 52,
+        z: 3,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-veg-20",
+        cx: 45,
+        cy: 0,
+        w: 58,
+        h: 50,
+        z: 4,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-veg-21",
+        cx: 90,
+        cy: 3,
+        w: 49,
+        h: 43,
+        z: 5,
+        val: 1,
+      },
+    ],
+  },
+  L19: {
+    items: [
+      {
+        img: "fillfridge-food-bread-12",
+        cx: 215,
+        cy: 5,
+        w: 155,
+        h: 80,
+        z: 1,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bread-13",
+        cx: 80,
+        cy: 5,
+        w: 143,
+        h: 94,
+        z: 2,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bottle-28",
+        cx: 240,
+        cy: 0,
+        w: 57,
+        h: 195,
+        z: 3,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-veg-21",
+        cx: 195,
+        cy: 5,
+        w: 49,
+        h: 43,
+        z: 4,
+        val: 1,
+      },
+    ],
+  },
+  L20: {
+    items: [
+      {
+        img: "fillfridge-food-veg-11",
+        cx: 100,
+        cy: 0,
+        w: 63,
+        h: 67,
+        z: 1,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-22",
+        cx: 150,
+        cy: 5,
+        w: 55,
+        h: 188,
+        z: 2,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-veg-28",
+        cx: 50,
+        cy: 0,
+        w: 58,
+        h: 64,
+        z: 3,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bowl-15",
+        cx: 225,
+        cy: 5,
+        w: 146,
+        h: 109,
+        z: 4,
+        val: 3,
+      },
+    ],
+  },
+  L21: {
+    items: [
+      {
+        img: "fillfridge-food-bread-14",
+        cx: 240,
+        cy: 0,
+        w: 100,
+        h: 65,
+        z: 1,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-veg-33",
+        cx: 150,
+        cy: 0,
+        w: 61,
+        h: 79,
+        z: 2,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-veg-34",
+        cx: 120,
+        cy: 0,
+        w: 57,
+        h: 77,
+        z: 3,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-25",
+        cx: 195,
+        cy: 5,
+        w: 70,
+        h: 115,
+        z: 4,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bread-35",
+        cx: 70,
+        cy: 3,
+        w: 116,
+        h: 54,
+        z: 5,
+        val: 2,
+      },
+    ],
+  },
+  L22: {
+    items: [
+      {
+        img: "fillfridge-food-bottle-26",
+        cx: 200,
+        cy: 0,
+        w: 80,
+        h: 189,
+        z: 1,
+        val: 4,
+      },
+      {
+        img: "fillfridge-food-veg-24",
+        cx: 70,
+        cy: 0,
+        w: 132,
+        h: 112,
+        z: 2,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bowl-14",
+        cx: 140,
+        cy: 2,
+        w: 105,
+        h: 63,
+        z: 3,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bread-21",
+        cx: 250,
+        cy: 3,
+        w: 72,
+        h: 50,
+        z: 4,
+        val: 1,
+      },
+    ],
+  },
+  L23: {
+    items: [
+      {
+        img: "fillfridge-food-bottle-27",
+        cx: 230,
+        cy: 0,
+        w: 45,
+        h: 150,
+        z: 1,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-veg-23",
+        cx: 265,
+        cy: 0,
+        w: 56,
+        h: 58,
+        z: 2,
+        val: 1,
+      },
+      {
+        img: "fillfridge-food-veg-31",
+        cx: 200,
+        cy: 0,
+        w: 54,
+        h: 58,
+        z: 3,
+        val: 1,
+      },
+      {
+        img: "fillfridge-food-bread-18",
+        cx: 110,
+        cy: 0,
+        w: 159,
+        h: 65,
+        z: 4,
+        val: 4,
+      },
+      {
+        img: "fillfridge-food-bottle-33",
+        cx: 50,
+        cy: 0,
+        w: 66,
+        h: 123,
+        z: 5,
+        val: 2,
+      },
+    ],
+  },
+  L24: {
+    items: [
+      {
+        img: "fillfridge-food-bottle-27",
+        cx: 40,
+        cy: 0,
+        w: 45,
+        h: 150,
+        z: 1,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-29",
+        cx: 170,
+        cy: 0,
+        w: 84,
+        h: 197,
+        z: 2,
+        val: 4,
+      },
+      {
+        img: "fillfridge-food-veg-31",
+        cx: 120,
+        cy: 5,
+        w: 54,
+        h: 58,
+        z: 3,
+        val: 1,
+      },
+      {
+        img: "fillfridge-food-bread-06",
+        cx: 70,
+        cy: 5,
+        w: 71,
+        h: 42,
+        z: 4,
+        val: 1,
+      },
+      {
+        img: "fillfridge-food-bowl-19",
+        cx: 240,
+        cy: 0,
+        w: 103,
+        h: 65,
+        z: 5,
+        val: 2,
+      },
+    ],
+  },
+  L25: {
+    items: [
+      {
+        img: "fillfridge-food-bread-23",
+        cx: 140,
+        cy: 0,
+        w: 86,
+        h: 81,
+        z: 1,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-31",
+        cx: 190,
+        cy: 0,
+        w: 56,
+        h: 177,
+        z: 2,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bottle-30",
+        cx: 50,
+        cy: 0,
+        w: 69,
+        h: 134,
+        z: 3,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bread-26",
+        cx: 90,
+        cy: 0,
+        w: 91,
+        h: 56,
+        z: 4,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bread-24",
+        cx: 240,
+        cy: 0,
+        w: 116,
+        h: 60,
+        z: 5,
+        val: 2,
+      },
+    ],
+  },
+  L26: {
+    items: [
+      {
+        img: "fillfridge-food-bottle-32",
+        cx: 190,
+        cy: 0,
+        w: 54,
+        h: 156,
+        z: 1,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bottle-30",
+        cx: 60,
+        cy: 0,
+        w: 69,
+        h: 134,
+        z: 2,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bowl-20",
+        cx: 250,
+        cy: 0,
+        w: 59,
+        h: 87,
+        z: 3,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bread-16",
+        cx: 120,
+        cy: 0,
+        w: 98,
+        h: 71,
+        z: 4,
+        val: 2,
+      },
+    ],
+  },
+  L27: {
+    items: [
+      {
+        img: "fillfridge-food-bowl-21",
+        cx: 90,
+        cy: 0,
+        w: 97,
+        h: 99,
+        z: 1,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bowl-23",
+        cx: 210,
+        cy: 0,
+        w: 172,
+        h: 70,
+        z: 2,
+        val: 5,
+      },
+      {
+        img: "fillfridge-food-bowl-22",
+        cx: 40,
+        cy: 0,
+        w: 66,
+        h: 78,
+        z: 3,
+        val: 2,
+      },
+    ],
+  },
+  L28: {
+    items: [
+      {
+        img: "fillfridge-food-bottle-07",
+        cx: 190,
+        cy: 0,
+        w: 61,
+        h: 200,
+        z: 1,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bottle-10",
+        cx: 140,
+        cy: 0,
+        w: 57,
+        h: 190,
+        z: 2,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bowl-25",
+        cx: 220,
+        cy: 0,
+        w: 166,
+        h: 83,
+        z: 4,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bread-22",
+        cx: 80,
+        cy: 0,
+        w: 124,
+        h: 55,
+        z: 5,
+        val: 2,
+      },
+    ],
+  },
+  L29: {
+    items: [
+      {
+        img: "fillfridge-food-bowl-12",
+        cx: 250,
+        cy: 0,
+        w: 82,
+        h: 104,
+        z: 1,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bowl-27",
+        cx: 90,
+        cy: 0,
+        w: 178,
+        h: 84,
+        z: 2,
+        val: 5,
+      },
+      {
+        img: "fillfridge-food-veg-35",
+        cx: 180,
+        cy: 0,
+        w: 101,
+        h: 76,
+        z: 3,
+        val: 2,
+      },
+    ],
+  },
+  L30: {
+    items: [
+      {
+        img: "fillfridge-food-bowl-13",
+        cx: 210,
+        cy: 0,
+        w: 129,
+        h: 107,
+        z: 1,
+        val: 4,
+      },
+      {
+        img: "fillfridge-food-bottle-01",
+        cx: 130,
+        cy: 0,
+        w: 50,
+        h: 131,
+        z: 2,
+        val: 2,
+      },
+      {
+        img: "fillfridge-food-bowl-26",
+        cx: 70,
+        cy: 0,
+        w: 113,
+        h: 68,
+        z: 3,
+        val: 3,
+      },
+      {
+        img: "fillfridge-food-bread-31",
+        cx: 250,
+        cy: 5,
+        w: 92,
+        h: 49,
+        z: 4,
+        val: 1,
+      },
+    ],
+  },
+  // ↑ 新的布局继续往下加，编号 L03、L04……
 };
 
-// 每一行（0 在最上）允许用哪些布局。
-// 新建场景时，某格会从它所在行允许的布局里随机挑一套。
-// 规则您来定：比如某几行只出新切水果、某几行能出整颗菜……
+// 每个场景，每行允许用哪些布局
 const FRIDGE_ROW_LAYOUTS = {
-  0: ["L01", "L02", "L03", "L04"],
-  1: ["L01", "L02", "L03", "L04"],
-  2: ["L01", "L02", "L03", "L04"],
-  3: ["L01", "L02", "L03", "L04"],
-  4: ["L01", "L02", "L03", "L04"],
+  fillfridge: {
+    //例如 0: ["L03", "L04"],
+    0: [
+      "L01",
+      "L02",
+      "L03",
+      "L04",
+      "L05",
+      "L06",
+      "L07",
+      "L08",
+      "L09",
+      "L10",
+      "L11",
+      "L12",
+      "L13",
+      "L14",
+      "L15",
+      "L16",
+      "L17",
+      "L19",
+      "L20",
+      "L21",
+      "L22",
+      "L23",
+      "L24",
+      "L25",
+      "L26",
+      "L27",
+      "L28",
+      "L29",
+      "L30",
+    ],
+    1: [
+      "L01",
+      "L02",
+      "L03",
+      "L04",
+      "L05",
+      "L06",
+      "L07",
+      "L08",
+      "L09",
+      "L10",
+      "L11",
+      "L12",
+      "L13",
+      "L14",
+      "L15",
+      "L16",
+      "L17",
+      "L19",
+      "L20",
+      "L21",
+      "L22",
+      "L23",
+      "L24",
+      "L25",
+      "L26",
+      "L27",
+      "L28",
+      "L29",
+      "L30",
+    ],
+    2: [
+      "L01",
+      "L02",
+      "L03",
+      "L04",
+      "L05",
+      "L06",
+      "L07",
+      "L08",
+      "L09",
+      "L10",
+      "L11",
+      "L12",
+      "L13",
+      "L14",
+      "L15",
+      "L16",
+      "L17",
+      "L19",
+      "L20",
+      "L21",
+      "L22",
+      "L23",
+      "L24",
+      "L25",
+      "L26",
+      "L27",
+      "L28",
+      "L29",
+      "L30",
+    ],
+    3: [
+      "L01",
+      "L02",
+      "L03",
+      "L06",
+      "L07",
+      "L08",
+      "L09",
+      "L10",
+      "L11",
+      "L12",
+      "L14",
+      "L15",
+      "L16",
+      "L17",
+      "L21",
+      "L27",
+      "L29",
+      "L30",
+    ],
+    4: [
+      "L01",
+      "L02",
+      "L03",
+      "L06",
+      "L07",
+      "L08",
+      "L09",
+      "L10",
+      "L11",
+      "L12",
+      "L14",
+      "L15",
+      "L16",
+      "L17",
+      "L21",
+      "L27",
+      "L29",
+      "L30",
+    ],
+  },
 };
 
-// ============================================
+// 按场景取对应的布局表
+function fridgeLayoutsOf(sceneType) {
+  // 打扫冰箱暂时直接沿用装满冰箱的布局；
+  return FILLFRIDGE_LAYOUTS;
+}
+
+// 打扫冰箱借用装满冰箱的"每行可用布局"
+function fridgeRowLayoutsOf(sceneType) {
+  return FRIDGE_ROW_LAYOUTS[
+    sceneType === "cleanfridge" ? "fillfridge" : sceneType
+  ];
+} // ============================================
 // 冰箱场景（第 2 步：生成一份快照）
 // ============================================
 
@@ -747,191 +2067,89 @@ function randomFloat(min, max) {
   return Math.round((min + Math.random() * (max - min)) * 100) / 100;
 }
 
-// 生成一份冰箱快照：给 10 个格子各自随机挑一套布局，
-// 记录"这个时候还剩哪些物体"以及零头。之后抵扣、渲染都靠它。
-function buildFridgeSnapshot() {
+// 生成一份冰箱快照：给 10 个格子各自随机挑一套布局。
+// startFull = true：每格从"全部物体都在"开始（打扫冰箱用）；
+// startFull = false：每格从空开始（装满冰箱用）。
+function buildFridgeSnapshot(sceneType, startFull) {
+  const layouts = fridgeLayoutsOf(sceneType);
   const cells = [];
+  const used = new Set();
   for (let i = 0; i < 10; i++) {
     // i 从 0 到 9，两列、每列 5 个：
     //   i=0,1 → 第 0 行（最上）；i=2,3 → 第 1 行 …… i=8,9 → 第 4 行（最下）
     const row = Math.floor(i / 2);
 
-    // 这一行允许哪些布局，随机挑一套
-    const list = FRIDGE_ROW_LAYOUTS[row];
-    const layoutId = list[randomInt(0, list.length - 1)];
-    const layout = FRIDGE_LAYOUTS[layoutId];
+    // 这一行允许哪些布局；先把整箱里已经用过的剔掉，避免重复
+    const list = fridgeRowLayoutsOf(sceneType)[row];
+    let pool = list.filter((id) => !used.has(id));
+    if (pool.length === 0) pool = list; // 这一行的候选都用完了，只好允许重复
+    const layoutId = pool[randomInt(0, pool.length - 1)];
+    used.add(layoutId);
+    const items = layouts[layoutId].items;
 
     cells.push({
       layoutId: layoutId,
-      remaining: layout.items.map((item) => ({ ...item })), // 复制一份给这个格子用
-      carry: 0, // 零头，一开始是 0
+      present: startFull ? items.map((_, index) => index) : [],
     });
   }
-  return { cells: cells };
+  return { startFull: startFull, cells: cells };
 }
-
 // ============================================
-// 冰箱场景（第 3 步：格内抵扣）
+// 冰箱场景（第 3 步：把已出现价值结算到目标值）
 // ============================================
 
-// ---------- 抵扣系统（可正可负） ----------
-
-// 取这个格子所对应布局里的"食物"（val > 0 的），按模板顺序
-function cellFoods(cell) {
-  return FRIDGE_LAYOUTS[cell.layoutId].items.filter((it) => it.val > 0);
+// 这个格子里已经出现的物体价值合计
+function cellPresentValue(cell, layouts) {
+  const items = layouts[cell.layoutId].items;
+  return cell.present.reduce((s, i) => s + items[i].val, 0);
 }
 
-// 这个格子的总价值（食物 val 之和，正常是 10）
-function cellTotal(cell) {
-  return cellFoods(cell).reduce((s, it) => s + it.val, 0);
-}
-
-// 这个格子已经被吃掉/遮掉的总量（%）
-function cellConsumed(cell) {
-  const remain = cell.remaining.reduce(
-    (s, it) => s + (it.val > 0 ? it.val : 0),
+// 整箱已经出现的物体价值合计
+function snapshotPresentValue(snapshot, layouts) {
+  return snapshot.cells.reduce(
+    (s, cell) => s + cellPresentValue(cell, layouts),
     0,
   );
-  const total = cellTotal(cell);
-  const raw = total - remain + cell.carry;
-  return Math.max(0, Math.min(total, raw));
 }
 
-// 固定顺序：amount 正 = 从前往后吃；amount 负 = 从后往前补（镜像）
-function applyOrdered(cell, amount) {
-  const foods = cellFoods(cell);
-  cell.carry += amount;
-
-  if (amount >= 0) {
-    // 吃：从头一排一件件吃掉
-    while (
-      cell.remaining.length &&
-      cell.remaining[0].val > 0 &&
-      cell.carry >= cell.remaining[0].val
-    ) {
-      cell.carry -= cell.remaining[0].val;
-      cell.remaining.shift();
-    }
-    if (!cell.remaining.some((it) => it.val > 0)) {
-      const overflow = cell.carry;
-      cell.carry = 0;
-      return overflow;
-    }
-    return 0;
-  } else {
-    // 补：镜像着从后往前补回来
-    while (cell.carry < 0) {
-      const start = foods.length - cell.remaining.length; // remaining 是 foods 的后缀
-      if (start <= 0) {
-        const overflow = cell.carry; // 满了还多补，溢出去
-        cell.carry = 0;
-        return overflow;
-      }
-      const target = foods[start - 1]; // 要补回的最近一件
-      if (target.val > -cell.carry) break; // 不够补整件，carry 留着当负零头
-
-      cell.carry += target.val;
-      cell.remaining.unshift({ ...target }); // 插回最前面（镜像 shift）
-    }
-    return 0;
-  }
-}
-
-// 随机：amount 正 = 随机吃一件；amount 负 = 随机补一件
-function applyRandom(cell, amount) {
-  const foods = cellFoods(cell);
-  cell.carry += amount;
-
-  if (amount >= 0) {
-    // 吃：随机挑一件值 <= 零头的扣掉
-    while (true) {
-      const cur = cell.remaining.filter((it) => it.val > 0);
-      if (cur.length === 0) {
-        const overflow = cell.carry;
-        cell.carry = 0;
-        return overflow;
-      }
-      const canRemove = cur.filter((it) => it.val <= cell.carry);
-      if (canRemove.length === 0) return 0;
-      const pick = canRemove[randomInt(0, canRemove.length - 1)];
-      cell.carry -= pick.val;
-      cell.remaining.splice(cell.remaining.indexOf(pick), 1);
-    }
-  } else {
-    // 补：随机挑一件值 <= 需要补的量，塞回来
-    while (cell.carry < 0) {
-      const cur = cell.remaining.filter((it) => it.val > 0);
-      if (cur.length >= foods.length) {
-        const overflow = cell.carry;
-        cell.carry = 0;
-        return overflow;
-      }
-      const canAdd = foods.filter((f) => f.val <= -cell.carry);
-      if (canAdd.length === 0) return 0;
-
-      const pick = canAdd[randomInt(0, canAdd.length - 1)];
-      cell.carry += pick.val;
-      cell.remaining.push({ ...pick });
-    }
-    return 0;
-  }
-}
-
-// 单个内容：amount 正 = 遮更多；amount 负 = 露回来（carry 在 0~val 之间走）
-function applySingle(cell, amount) {
-  const content = cell.remaining.find((it) => it.val > 0);
-  if (!content) return amount;
-  cell.carry += amount;
-  if (cell.carry > content.val) {
-    const overflow = cell.carry - content.val;
-    cell.carry = content.val;
-    return overflow;
-  }
-  if (cell.carry < 0) {
-    const overflow = cell.carry;
-    cell.carry = 0;
-    return overflow;
-  }
-  return 0;
-}
-
-// 分派：按格子的布局类型，交给对应函数
-function applyCell(cell, amount) {
-  const type = FRIDGE_LAYOUTS[cell.layoutId].type;
-  if (type === "ordered") return applyOrdered(cell, amount);
-  if (type === "random") return applyRandom(cell, amount);
-  if (type === "single") return applySingle(cell, amount);
-  return amount;
-}
-
-// 喂一份 progress（可正可负）：随机挑一个还能做对应操作的格子
-function applyOneShareSigned(snapshot, share) {
-  let left = share;
+// 把整箱的「已出现价值」推到 target：
+// 目标比现在大 → 从还没出现的物体里随机加；
+// 目标比现在小 → 从已经出现的物体里随机减。
+// 每次只抽价值不超过差额的，抽不到就停下，差额留到下次。
+function settleFridgeSnapshot(snapshot, target, layouts) {
+  let diff = target - snapshotPresentValue(snapshot, layouts);
   let guard = 0;
-  while (Math.abs(left) > 0.1) {
-    if (++guard > 10) break; // 兜底：转满 10 次就停，防止卡死
-    const open = snapshot.cells.filter((c) => {
-      if (share > 0) return cellConsumed(c) < cellTotal(c);
-      return cellConsumed(c) > 0;
-    });
-    if (open.length === 0) break;
-    const cell = open[randomInt(0, open.length - 1)];
-    left = applyCell(cell, left);
-  }
-}
 
-// 总入口：delta 是本次进度变化量（%），正 = 多做完了（吃），负 = 进度掉回去（补）
-function applySceneProgress(snapshot, delta) {
-  let amount = Math.abs(delta);
-  const sign = delta >= 0 ? 1 : -1;
-  const shares = [];
-  while (amount >= FRIDGE_STEP) {
-    shares.push(FRIDGE_STEP);
-    amount -= FRIDGE_STEP;
-  }
-  if (amount > 0.1) shares.push(amount);
-  for (const share of shares) {
-    applyOneShareSigned(snapshot, share * sign);
+  while (Math.abs(diff) > 0.1 && guard++ < 100) {
+    const candidates = [];
+
+    snapshot.cells.forEach((cell, cellIndex) => {
+      const items = layouts[cell.layoutId].items;
+
+      items.forEach((item, itemIndex) => {
+        const has = cell.present.includes(itemIndex);
+
+        if (diff > 0 && !has && item.val <= diff) {
+          candidates.push({ cellIndex, itemIndex, val: item.val });
+        }
+        if (diff < 0 && has && item.val <= -diff) {
+          candidates.push({ cellIndex, itemIndex, val: item.val });
+        }
+      });
+    });
+
+    if (candidates.length === 0) break;
+
+    const pick = candidates[randomInt(0, candidates.length - 1)];
+    const cell = snapshot.cells[pick.cellIndex];
+
+    if (diff > 0) {
+      cell.present.push(pick.itemIndex);
+      diff -= pick.val;
+    } else {
+      cell.present = cell.present.filter((i) => i !== pick.itemIndex);
+      diff += pick.val;
+    }
   }
 }
 
@@ -942,8 +2160,15 @@ function applySceneProgress(snapshot, delta) {
 // 图片统一放这个文件夹，图片路径 = 文件夹 + 编号 + ".png"
 const ASSET_DIR = "assets/";
 
-// 冰箱背景图的文件名（先占位，等您确认实际文件叫什么）
-const FRIDGE_BG_IMAGE = "fridge-bg.png";
+// 打扫冰箱"脏"的随机范围。每个脏物品各抽一次，不存档，重开会变。
+const CLEAN_GRIME_ANGLE = 90; // 左右各最多躺倒的角度
+const CLEAN_GRIME_SATURATE_MIN = 0.55; // 饱和度最低降到这个
+const CLEAN_GRIME_SATURATE_MAX = 0.8;
+const CLEAN_GRIME_BRIGHTNESS_MIN = 0.6; // 明度最低降到这个
+const CLEAN_GRIME_BRIGHTNESS_MAX = 0.85;
+
+// 冰箱背景图的文件名
+const FRIDGE_BG_IMAGE = "fillfridge-bg.png";
 
 // 10 个格子的位置，按格子编号 0~9 的顺序写（2 列 × 5 行）：
 //   0,1 = 第 1 行（最上）  2,3 = 第 2 行 …… 8,9 = 第 5 行（最下）
@@ -957,8 +2182,8 @@ const FRIDGE_BG_IMAGE = "fridge-bg.png";
 // 上下格之间的横隔板高 = 下层 top − 上层(top + height)。
 // 下面是现在估算、暂时紧挨着的数值，您按需逐个微调。
 const FRIDGE_CELL_GEOMETRY = [
-  { left: 75, top: 93, width: 350, height: 212 }, // 格 0：第 1 行 左
-  { left: 425, top: 93, width: 350, height: 212 }, // 格 1：第 1 行 右
+  { left: 75, top: 98, width: 350, height: 212 }, // 格 0：第 1 行 左
+  { left: 425, top: 98, width: 350, height: 212 }, // 格 1：第 1 行 右
   { left: 75, top: 324, width: 350, height: 212 }, // 格 2：第 2 行 左
   { left: 425, top: 324, width: 350, height: 212 }, // 格 3：第 2 行 右
   { left: 75, top: 564, width: 350, height: 212 }, // 格 4：第 3 行 左
@@ -979,7 +2204,7 @@ function cellGeometry(i) {
 }
 
 // 把一份快照画成冰箱画面，返回一串 HTML（给外层塞进页面用）
-function renderFridge(snapshot) {
+function renderFridge(snapshot, layouts) {
   const html = ['<div class="fridge-scene">'];
 
   // 背景图
@@ -987,12 +2212,15 @@ function renderFridge(snapshot) {
     '<img class="fridge-bg" src="' + ASSET_DIR + FRIDGE_BG_IMAGE + '">',
   );
 
-  // 一个个格子、一个个物体地画
+  // 一个个格子、一个个物体地画，只画已经出现的
   for (let i = 0; i < 10; i++) {
     const g = cellGeometry(i);
     const cell = snapshot.cells[i];
+    const items = layouts[cell.layoutId].items;
 
-    for (const item of cell.remaining) {
+    items.forEach((item, itemIndex) => {
+      if (!cell.present.includes(itemIndex)) return;
+
       const cx = g.left + item.cx;
       const bottomY = g.baseLine + item.cy;
       const left = cx - item.w / 2;
@@ -1003,19 +2231,12 @@ function renderFridge(snapshot) {
       const wPct = (item.w / FRIDGE_BOARD.W) * 100;
       const hPct = (item.h / FRIDGE_BOARD.H) * 100;
 
-      let style = `left:${leftPct}%;top:${topPct}%;width:${wPct}%;height:${hPct}%;z-index:${item.z}`;
-
-      // single 的内容层：进度减少时，从顶部往下遮掉一块（汤面下降）
-      if (FRIDGE_LAYOUTS[cell.layoutId].type === "single" && item.val > 0) {
-        const covered = cell.carry / item.val; // 已经遮掉的比例（0~1）
-        const topCut = Math.min(covered, 1) * 100; // 顶部往里裁掉的百分比
-        style += `;clip-path:inset(${topCut}% 0 0 0)`;
-      }
+      const style = `left:${leftPct}%;top:${topPct}%;width:${wPct}%;height:${hPct}%;z-index:${item.z}`;
 
       html.push(
         `<img class="fridge-item" src="${ASSET_DIR}${item.img}.png" style="${style}">`,
       );
-    }
+    });
   }
 
   // 抽屉那两行（第 3、4 行）前面，整体叠一张半透明遮盖
@@ -1037,54 +2258,180 @@ function renderFridge(snapshot) {
     );
   }
 
+  // 最上面一排下边缘的白色蒙版，始终在最前，盖住超出下边缘的物品
+  {
+    const t = FRIDGE_TOP_COVER_AREA;
+    html.push(
+      '<div class="fridge-top-cover" style="left:' +
+        (t.left / FRIDGE_BOARD.W) * 100 +
+        "%;top:" +
+        (t.top / FRIDGE_BOARD.H) * 100 +
+        "%;width:" +
+        (t.width / FRIDGE_BOARD.W) * 100 +
+        "%;height:" +
+        (t.height / FRIDGE_BOARD.H) * 100 +
+        '%;"></div>',
+    );
+  }
+
   html.push("</div>");
   return html.join("");
 }
 
-// 一份快照里所有格子加起来，已经被吃掉/遮掉的总量（%）
-function snapshotConsumed(snapshot) {
-  return snapshot.cells.reduce((s, c) => s + cellConsumed(c), 0);
+// 画打扫冰箱：所有物品都在，已经变干净的正常画；还脏的躺倒、降饱和降明度。
+// 每一行套一个裁剪框，超出该行地板的部分会被裁掉、看不见，也不会挡住别的东西。
+function renderCleanFridge(snapshot, layouts) {
+  const html = ['<div class="fridge-scene">'];
+  html.push(
+    '<img class="fridge-bg" src="' + ASSET_DIR + FRIDGE_BG_IMAGE + '">',
+  );
+
+  for (let row = 0; row < 5; row++) {
+    const leftCell = FRIDGE_CELL_GEOMETRY[row * 2];
+    const rightCell = FRIDGE_CELL_GEOMETRY[row * 2 + 1];
+    const boxLeft = leftCell.left;
+    const boxTop = leftCell.top;
+    const boxWidth = rightCell.left + rightCell.width - boxLeft;
+    const boxHeight = leftCell.height;
+
+    // 这一行的裁剪框
+    html.push(
+      '<div class="fridge-row-box" style="left:' +
+        (boxLeft / FRIDGE_BOARD.W) * 100 +
+        "%;top:" +
+        (boxTop / FRIDGE_BOARD.H) * 100 +
+        "%;width:" +
+        (boxWidth / FRIDGE_BOARD.W) * 100 +
+        "%;height:" +
+        (boxHeight / FRIDGE_BOARD.H) * 100 +
+        '%;">',
+    );
+
+    for (let col = 0; col < 2; col++) {
+      const i = row * 2 + col;
+      const g = cellGeometry(i);
+      const cell = snapshot.cells[i];
+      const items = layouts[cell.layoutId].items;
+
+      items.forEach((item, itemIndex) => {
+        const clean = cell.present.includes(itemIndex);
+
+        const cx = g.left + item.cx;
+        const bottomY = g.baseLine + item.cy;
+        const left = cx - item.w / 2;
+        const top = bottomY - item.h;
+
+        const leftPct = ((left - boxLeft) / boxWidth) * 100;
+        const topPct = ((top - boxTop) / boxHeight) * 100;
+        const wPct = (item.w / boxWidth) * 100;
+        const hPct = (item.h / boxHeight) * 100;
+
+        let wrapStyle = `left:${leftPct}%;top:${topPct}%;width:${wPct}%;height:${hPct}%;z-index:${item.z}`;
+        let imgStyle = "";
+
+        if (!clean) {
+          const angle = randomInt(-CLEAN_GRIME_ANGLE, CLEAN_GRIME_ANGLE);
+          const sat = randomFloat(
+            CLEAN_GRIME_SATURATE_MIN,
+            CLEAN_GRIME_SATURATE_MAX,
+          );
+          const bright = randomFloat(
+            CLEAN_GRIME_BRIGHTNESS_MIN,
+            CLEAN_GRIME_BRIGHTNESS_MAX,
+          );
+          wrapStyle += `;transform:rotate(${angle}deg)`;
+          imgStyle = `filter:saturate(${sat}) brightness(${bright})`;
+        }
+
+        const imgUrl = `${ASSET_DIR}${item.img}.png`;
+        const grime = clean
+          ? ""
+          : `<img class="fridge-grime" src="${imgUrl}" style="-webkit-mask-image:linear-gradient(to bottom, rgba(0,0,0,1), rgba(0,0,0,0));-webkit-mask-repeat:no-repeat;mask-image:linear-gradient(to bottom, rgba(0,0,0,1), rgba(0,0,0,0));mask-repeat:no-repeat;">`;
+        html.push(
+          `<div class="fridge-item-wrap" style="${wrapStyle}">` +
+            `<img class="fridge-item" src="${imgUrl}" style="${imgStyle}">` +
+            grime +
+            `</div>`,
+        );
+      });
+    }
+
+    html.push("</div>");
+  }
+
+  // 抽屉那两行的半透明遮盖
+  {
+    const d = FRIDGE_DRAWER_COVER_AREA;
+    html.push(
+      '<img class="fridge-drawer" src="' +
+        ASSET_DIR +
+        FRIDGE_DRAWER_COVER +
+        '.png" style="left:' +
+        (d.left / FRIDGE_BOARD.W) * 100 +
+        "%;top:" +
+        (d.top / FRIDGE_BOARD.H) * 100 +
+        "%;width:" +
+        (d.width / FRIDGE_BOARD.W) * 100 +
+        "%;height:" +
+        (d.height / FRIDGE_BOARD.H) * 100 +
+        '%;">',
+    );
+  }
+
+  // 最上面一排下边缘的白色蒙版
+  {
+    const t = FRIDGE_TOP_COVER_AREA;
+    html.push(
+      '<div class="fridge-top-cover" style="left:' +
+        (t.left / FRIDGE_BOARD.W) * 100 +
+        "%;top:" +
+        (t.top / FRIDGE_BOARD.H) * 100 +
+        "%;width:" +
+        (t.width / FRIDGE_BOARD.W) * 100 +
+        "%;height:" +
+        (t.height / FRIDGE_BOARD.H) * 100 +
+        '%;"></div>',
+    );
+  }
+
+  html.push("</div>");
+  return html.join("");
 }
 
-// 把一份快照重置成「满」或「空」两种明确状态，用在进度为 0 / 100 的兜底上。
-// full = true：每格恢复成完整剩余（满）；full = false：每格只保留 val = 0 的装饰层（空）。
-function resetFridgeSnapshot(snapshot, full) {
-  snapshot.cells.forEach((cell) => {
-    const layout = FRIDGE_LAYOUTS[cell.layoutId];
-    cell.remaining = layout.items
-      .map((item) => ({ ...item }))
-      .filter((item) => (full ? true : item.val === 0));
-    cell.carry = 0;
-  });
-}
-
-// 冰箱场景的渲染流程：确保有快照 → 把进度变化同步进快照 → 画成 HTML
+// 冰箱场景的渲染流程：确保有快照 → 把已出现价值结算到目标 → 画成 HTML
 function renderFridgeScene(tab, progress) {
   if (!tab.sceneSnapshots) {
     tab.sceneSnapshots = {};
   }
-  if (!tab.sceneSnapshots.fridge) {
-    tab.sceneSnapshots.fridge = buildFridgeSnapshot();
-  }
-  const snapshot = tab.sceneSnapshots.fridge;
 
-  // 兜底：进度为 0 时整箱满，进度为 100 时整箱空
-  if (progress === 0) {
-    resetFridgeSnapshot(snapshot, true);
-    return renderFridge(snapshot);
-  }
-  if (progress === 100) {
-    resetFridgeSnapshot(snapshot, false);
-    return renderFridge(snapshot);
+  const key = tab.sceneType;
+  const startFull = false;
+  const layouts = fridgeLayoutsOf(key);
+  let snapshot = tab.sceneSnapshots[key];
+
+  // 当前场景允许的布局编号（打扫冰箱借用装满冰箱那套）
+  const allowed = new Set(Object.values(fridgeRowLayoutsOf(key)).flat());
+
+  // 快照的起始状态、结构或布局编号对不上（换过场景、旧结构、换过布局表），丢掉重建
+  const usable =
+    !!snapshot &&
+    !!snapshot.cells &&
+    !!snapshot.cells[0] &&
+    !!snapshot.cells[0].present &&
+    snapshot.cells.every((cell) => allowed.has(cell.layoutId));
+
+  if (!usable || snapshot.startFull !== startFull) {
+    snapshot = buildFridgeSnapshot(key, startFull);
+    tab.sceneSnapshots[key] = snapshot;
   }
 
-  const delta = progress - snapshotConsumed(snapshot);
-  if (Math.abs(delta) > 0.1) {
-    applySceneProgress(snapshot, delta);
-  }
-  return renderFridge(snapshot);
+  // 两个场景都是进度越高、干净/丰盛的东西越多，进度直接当价值用。
+  const target = progress;
+  settleFridgeSnapshot(snapshot, target, layouts);
+  return key === "cleanfridge"
+    ? renderCleanFridge(snapshot, layouts)
+    : renderFridge(snapshot, layouts);
 }
-
 // ============================================
 // 场景统一出口
 // ============================================
@@ -1092,7 +2439,7 @@ function renderFridgeScene(tab, progress) {
 // 每个场景的"生成快照、同步进度、画 HTML"都在自己这里做完，这里只按场景类型分派。
 // 以后改场景、或把某个场景拆成独立文件，都只动下面这几行分派，app.js 一行不用碰。
 function renderSceneContent(tab, progress) {
-  if (tab.sceneType === "fridge") {
+  if (tab.sceneType === "cleanfridge" || tab.sceneType === "fillfridge") {
     return renderFridgeScene(tab, progress);
   }
   if (tab.sceneType === "mice") {
